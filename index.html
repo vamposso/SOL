@@ -397,7 +397,7 @@ async function saveEntry(){
  for(const k in body)if(body[k]===undefined)delete body[k];
  $('save').disabled=true;
  try{const col=S.db.collection(`entries/${cur.uid}/items`);const ref=cur.id?col.doc(cur.id):col.doc();await ref.set(body);$('dlg').close();toast('Gespeichert')}
- catch(e){$('save').disabled=false;err(e?.code==='invalid_argument'?'Keine Berechtigung zum Speichern. Bitte den Admin bitten, dich als Mitwirkende/n freizugeben.':'Speichern fehlgeschlagen: '+(e?.message||e))}
+ catch(e){$('save').disabled=false;err(e?.code==='invalid_argument'?'Keine Berechtigung zum Speichern. Bitte die Vertriebsleitung um Schreibrechte bitten.':'Speichern fehlgeschlagen: '+(e?.message||e))}
 }
 async function delEntry(){
  const b=$('del');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Wirklich löschen?';return}
@@ -428,7 +428,7 @@ function renderTeam(){
   ['Tipp-Geberschaft',[['tipp','Anrechnung','Anteil der Umsatz-Summe']]]];
  const reqs=S.req.filter(r=>!members().some(([,m])=>m.uid===r.id));
  $('app').innerHTML=`<h1>Team &amp; Regeln</h1>
- <p class="sub" style="color:var(--mute);margin-top:8px">Nur für Admins sichtbar. Änderungen gelten sofort für alle.</p>
+ <p class="sub" style="color:var(--mute);margin-top:8px">Nur für dich als Eigentümer des Tools sichtbar. Änderungen gelten sofort für alle.</p>
  ${reqs.length?`<h2>Offene Anfragen</h2><div class="panel">${reqs.map(r=>`<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>${E(S.names[r.id]||'Unbekannt')}</b> möchte als <b>${E(team()[r.kuerzel]?.name||r.kuerzel)} (${E(r.kuerzel)})</b> arbeiten</div><button class="pri" data-ok="${E(r.id)}" data-k="${E(r.kuerzel)}">Freigeben</button><button data-no="${E(r.id)}">Ablehnen</button></div>`).join('')}</div>`:''}
  <h2>Mitarbeitende</h2>
  <div class="panel" id="mem">${members().map(([k,m])=>`<div class="mrow" data-row="${E(k)}">
@@ -473,7 +473,7 @@ function renderJoin(){
  $('app').innerHTML=`<section style="max-width:680px">
  <h1>Willkommen! Wer bist du?</h1>
  <p class="sub" style="color:var(--mute);margin:10px 0 20px">Damit deine Zahlen richtig zugeordnet werden, wähle einmalig dein Profil. Die Freigabe erfolgt durch die Vertriebsleitung.</p>
- ${!S.writable?`<p class="warn">Du hast diesen Link nur mit Leserechten. Bitte um Freigabe als „Mitwirkende/r“.</p>`:''}
+ ${!S.writable?`<p class="warn">Du hast diesen Link nur mit Leserechten. Bitte die Vertriebsleitung, dir Schreibrechte zu geben.</p>`:''}
  ${mine?`<p class="note">Anfrage gesendet als <b>${E(team()[mine.kuerzel]?.name||mine.kuerzel)}</b>. Sobald sie freigegeben ist, öffnet sich hier dein Bereich automatisch.</p><p style="margin-top:12px"><button data-unreq="1">Anfrage zurückziehen</button></p>`
  :free.length?`<div class="cats">${free.map(([k,m])=>`<button data-req="${E(k)}" ${S.writable?'':'disabled'}><b>${E(m.name)}</b><small>Kürzel ${E(k)}</small></button>`).join('')}</div>`
  :`<p class="note">Alle Profile sind bereits vergeben. Bitte wende dich an die Vertriebsleitung.</p>`}
@@ -500,7 +500,7 @@ function renderHelp(){
  <h3>Lizenzen: EK automatisch</h3><p>Wird der EK leer gelassen, rechnet das Tool Listenpreis minus Herstellermarge: ${vendors().map(v=>E(v.n)+' '+P(v.m)).join(', ')}. Die Liste pflegt der Admin unter „Team &amp; Regeln“.</p>
  <h3>Wer sieht was?</h3><ul>
  <li><b>Mitarbeitende</b> sehen und bearbeiten nur ihre eigenen Einträge und ihre eigene Zielerreichung.</li>
- <li><b>Admins</b> (Vertriebsleitung) sehen alle Personen, die Gesamt-Zielerreichung, können für alle erfassen und Ziele, Faktoren und Team pflegen.</li></ul>
+ <li><b>Admin</b> ist nur der Eigentümer des Tools (Vertriebsleitung). Er sieht alle Personen, die Gesamt-Zielerreichung, kann für alle erfassen und Ziele, Faktoren und Team pflegen.</li></ul>
  </article>`;
 }
 
@@ -600,7 +600,7 @@ async function init(){
  const [db,user,dl]=await Promise.all([c.use('db'),c.use('user'),c.use('downloads').catch(()=>null)]);
  S.db=db;S.user=user;S.dl=dl;
  if(!db){$('who').textContent='';$('app').innerHTML=`<p class="warn" style="margin-top:20px">Keine Verbindung zur Datenbank. Bitte anmelden und Seite neu öffnen.</p>`;return}
- try{S.me=(await user?.id())||'';S.admin=!!(await user?.canEdit());S.owner=!!(await user?.isOwner());const w=await user?.can?.('data.write');if(w===false)S.writable=false;const me=await user?.me?.();if(me?.name)S.names[S.me]=me.name}catch(e){}
+ try{S.me=(await user?.id())||'';S.owner=!!(await user?.isOwner());S.admin=S.owner;const w=await user?.can?.('data.write');if(w===false)S.writable=false;const me=await user?.me?.();if(me?.name)S.names[S.me]=me.name}catch(e){}
  $('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':'');
  const timer=setTimeout(()=>setSt('Daten noch nicht erreichbar …'),10000);
  let gotT=false,gotR=false;const go=()=>{if(gotT&&gotR&&!S.ready){S.ready=true;clearTimeout(timer);setSt('');const h=location.hash.slice(1);if(h)S.view=h;else if(S.admin&&!myKey())S.view='total';syncSubs();render()}};
