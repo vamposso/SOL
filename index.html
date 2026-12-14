@@ -140,14 +140,14 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 
 /* Standardwerte = Werte aus der Excel "Umsatzberechnung_2027.xlsx" */
 const DEF_RULES={year:2027,totalTarget:6500000,
- lizHersteller:0.30, lizMehr:0.10, lizBasis:'real',
+ vendors:[{n:'SYNQline',m:0.30},{n:'Factorial',m:0.20},{n:'PayGaps',m:0.20},{n:'Saneware',m:0.10}], lizMehr:0.10, lizBasis:'real',
  hostMehr:0.10, hostBasis:'real',
  aboBasic:0.80, aboHoeher:0.10,
  support:0.10, payroll:0.20, payrollMehr:0.10, dl:0.10, tipp:1.00};
 const DEF_TEAM={NDR:{name:'Nadja',target:200000,uid:'',order:1},MGA:{name:'Marina',target:200000,uid:'',order:2},CFA:{name:'Christian',target:200000,uid:'',order:3}};
 
 const CATS=[
- {k:'liz',n:'Lizenzen',d:'SYNQline, monatlich',f:['datum','projekt','liste','vk','ek','lz','weg']},
+ {k:'liz',n:'Lizenzen',d:'SYNQline, Factorial, PayGaps, Saneware',f:['datum','hst','projekt','liste','vk','ek','lz','weg']},
  {k:'host',n:'Hosting / Druckservice',d:'monatlich',f:['datum','projekt','liste','vk','ek','lz','weg']},
  {k:'abo',n:'ABO',d:'Basic oder höherwertig',f:['datum','projekt','vk','art']},
  {k:'sup',n:'Support Advance',d:'monatlich',f:['datum','projekt','vk']},
@@ -157,6 +157,7 @@ const CATS=[
 const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
 const FIELDS={
  datum:{l:'Auftragsdatum',t:'date'},
+ hst:{l:'Hersteller',t:'sel',o:[]},
  projekt:{l:'Kunde / Projekt',t:'text'},
  liste:{l:'Preisliste Hersteller (mtl.)',t:'num'},
  vk:{l:'Verkaufspreis HEROL (mtl.)',t:'num'},
@@ -168,13 +169,16 @@ const FIELDS={
  notiz:{l:'Notiz (optional)',t:'text'}};
 
 /* ---------- Rechenlogik ---------- */
+const vendors=()=>(Array.isArray(S.R.vendors)&&S.R.vendors.length?S.R.vendors:DEF_RULES.vendors);
+const hstOf=e=>e.hst||vendors()[0].n;
+const vMarge=n=>(vendors().find(v=>v.n===n)||vendors()[0]).m;
 function calc(e,R){
  const c=e.cat,vk=num(e.vk),ek=num(e.ek),li=num(e.liste),lz=Math.max(1,num(e.lz)||1),w=num(e.wert);
  let herol=0,ziel=0,x='';
  if(c==='liz'||c==='host'){
   const marge=vk-ek, basis=(R[c+'Basis']==='liste'&&li>0)?li-ek:marge, fm=R[c+'Mehr'];
   herol=marge*12; const zb=basis*12, mehr=basis*12*(lz-1)*fm; ziel=zb+mehr;
-  x=`Marge ${eur2.format(marge)} × 12 = ${eur.format(herol)}`+(lz>1?` · Mehrjahres-Anrechnung ${eur.format(mehr)} (${lz-1} Folgejahr(e) × ${pct.format(fm)})`:'')+(basis!==marge?` · Ziel auf unrabattierte Marge ${eur2.format(basis)}`:'');
+  x=(c==='liz'?hstOf(e)+' · ':'')+`Marge ${eur2.format(marge)} × 12 = ${eur.format(herol)}`+(lz>1?` · Mehrjahres-Anrechnung ${eur.format(mehr)} (${lz-1} Folgejahr(e) × ${pct.format(fm)})`:'')+(basis!==marge?` · Ziel auf unrabattierte Marge ${eur2.format(basis)}`:'');
  }else if(c==='abo'){herol=vk*12;const f=e.art==='hoeher'?R.aboHoeher:R.aboBasic;ziel=herol*f;x=`${eur2.format(vk)} × 12 = ${eur.format(herol)} · angerechnet ${pct.format(f)} (${e.art==='hoeher'?'höherwertig':'Basic'})`}
  else if(c==='sup'){herol=vk*12;ziel=herol*R.support;x=`${eur2.format(vk)} × 12 = ${eur.format(herol)} · angerechnet ${pct.format(R.support)}`}
  else if(c==='pay'){herol=vk*12;const mehr=vk*12*(lz-1)*R.payrollMehr;ziel=herol*R.payroll+mehr;x=`${eur2.format(vk)} × 12 = ${eur.format(herol)} · angerechnet ${pct.format(R.payroll)}`+(lz>1?` + Mehrjahres-Anrechnung ${eur.format(mehr)}`:'')}
@@ -251,7 +255,7 @@ function renderDash(){
  </div></section>
  <div class="panel"><svg class="chart" id="ch" role="img" aria-label="Angerechneter Umsatz pro Monat und kumuliert gegen Plan"></svg>
  <div class="legend"><span><i style="background:var(--pr)"></i>angerechnet im Monat</span><span><i style="background:var(--ink);height:3px"></i>kumuliert</span><span><i style="background:var(--cr);height:3px"></i>Plan kumuliert</span></div></div>
- <h2>Woher die Zahlen kommen</h2>${catBars(M)}
+ <h2>Woher die Zahlen kommen</h2>${catBars(M)}${vendorBars(ents)}
  <h2>Monatsübersicht</h2>${matTable(M,tot,tg/12,true)}
  <p style="margin-top:16px"><button class="pri" data-v="list">Einträge ansehen und erfassen</button></p>`;
  drawChart($('ch'),tot,tg/12);
@@ -260,6 +264,12 @@ function sumHerol(ents){return ents.reduce((a,e)=>{const r=calc(e,S.R);return a+
 function catBars(M){
  const v=CATS.map(c=>[c.n,M[c.k].reduce((a,b)=>a+b,0)]),mx=Math.max(1,...v.map(x=>x[1]));
  return `<div class="panel">${v.map(([n,s])=>`<div class="hbar"><span>${n}</span><div class="t"><span style="width:${s/mx*100}%"></span></div><b>${eur.format(s)}</b></div>`).join('')}</div>`;
+}
+function vendorBars(ents){
+ const L=ents.filter(e=>e.cat==='liz');if(!L.length)return '';
+ const t={};for(const e of L){const r=calc(e,S.R);if(r.inYear)t[hstOf(e)]=(t[hstOf(e)]||0)+r.ziel}
+ const v=Object.entries(t),mx=Math.max(1,...v.map(x=>x[1]));
+ return `<h3 style="margin-top:18px">Lizenzen nach Hersteller</h3><div class="panel">${v.map(([n,s])=>`<div class="hbar"><span>${E(n)}</span><div class="t"><span style="width:${s/mx*100}%"></span></div><b>${eur.format(s)}</b></div>`).join('')}</div>`;
 }
 function matTable(M,tot,plan,withPct){
  let cum=0,cp=0;const p=tot.map((v,i)=>{cum+=v;cp+=plan;return cp?cum/cp:0});
@@ -328,7 +338,7 @@ function renderList(){
  <div class="toolbar"><div class="chips" style="margin:0">${[['all','Alle'],...CATS.map(c=>[c.k,c.n])].map(([c,n])=>`<button data-f="${c}" aria-pressed="${S.filt===c}">${n} (${cnt(c)})</button>`).join('')}</div>
  <input id="q" type="search" placeholder="Kunde / Projekt suchen" value="${E(S.q)}" aria-label="Suchen"></div>
  ${ents.length?`<div class="panel list" style="padding:0"><table class="stack"><thead><tr><th>Datum</th><th>Kategorie</th><th>Kunde / Projekt</th><th>Umsatz HEROL</th><th>Angerechnet</th><th></th></tr></thead><tbody>
- ${ents.map(e=>{const r=calc(e,S.R);return `<tr><td>${E(fmtDate(e.datum))}${r.inYear?'':' <span class="tag">nicht '+S.R.year+'</span>'}</td><td>${E(CAT[e.cat]?.n||e.cat)}</td><td style="white-space:normal">${E(e.projekt)}${e.notiz?`<br><small style="color:var(--mute)">${E(e.notiz)}</small>`:''}</td><td>${eur.format(r.herol)}</td><td><b>${eur.format(r.ziel)}</b></td><td><div class="acts">${canAdd?`<button class="link" data-ed="${E(e.id)}">Bearbeiten</button><button class="link" data-cp="${E(e.id)}">Kopieren</button>`:''}</div></td></tr>`}).join('')}
+ ${ents.map(e=>{const r=calc(e,S.R);return `<tr><td>${E(fmtDate(e.datum))}${r.inYear?'':' <span class="tag">nicht '+S.R.year+'</span>'}</td><td>${E(CAT[e.cat]?.n||e.cat)}${e.cat==='liz'?' <span class="tag">'+E(hstOf(e))+'</span>':''}</td><td style="white-space:normal">${E(e.projekt)}${e.notiz?`<br><small style="color:var(--mute)">${E(e.notiz)}</small>`:''}</td><td>${eur.format(r.herol)}</td><td><b>${eur.format(r.ziel)}</b></td><td><div class="acts">${canAdd?`<button class="link" data-ed="${E(e.id)}">Bearbeiten</button><button class="link" data-cp="${E(e.id)}">Kopieren</button>`:''}</div></td></tr>`}).join('')}
  </tbody></table></div>`:`<p class="empty">${q||S.filt!=='all'?'Nichts gefunden.':'Noch keine Einträge. Oben eine Kategorie wählen und loslegen.'}</p>`}`;
 }
 const fmtDate=d=>{const s=String(d||'');return /^\d{4}-\d{2}-\d{2}$/.test(s)?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):s};
@@ -341,13 +351,15 @@ function openEntry(cat,e,copy){
  const c=CAT[cat],v=e?{...e}:{datum:today(),lz:1,weg:'direkt',art:'basic'};
  if(copy)v.datum=today();
  const fld=f=>{const d=FIELDS[f],l=f==='datum'&&cat==='tipp'?'Rechnungsdatum':f==='wert'&&cat==='tipp'?'Umsatz-Summe':f==='vk'&&cat==='pay'?'Verkaufspreis HEROL (mtl.) / geplanter Wert':d.l;
-  const inp=d.t==='sel'?`<select id="f_${f}" name="${f}">${d.o.map(([a,b])=>`<option value="${a}" ${v[f]===a?'selected':''}>${b}</option>`).join('')}</select>`
+  const opts=f==='hst'?[...new Set([...vendors().map(x=>x.n),...(v.hst?[v.hst]:[])])].map(n=>[n,n+' ('+pct.format(vMarge(n))+')']):d.o;
+  const inp=d.t==='sel'?`<select id="f_${f}" name="${f}">${opts.map(([a,b])=>`<option value="${E(a)}" ${v[f]===a?'selected':''}>${E(b)}</option>`).join('')}</select>`
    :`<input id="f_${f}" name="${f}" ${d.t==='date'?'type="date" required':d.t==='num'?'inputmode="decimal" autocomplete="off"':'type="text"'} ${f==='projekt'?'required':''} value="${E(d.t==='num'?fmtIn(v[f]):v[f]??'')}">`;
-  return `<div class="f"><label for="f_${f}">${l}</label>${inp}${f==='ek'&&cat==='liz'?`<small style="color:var(--mute)">Leer lassen = automatisch Listenpreis − ${pct.format(S.R.lizHersteller)} Herstellermarge</small>`:''}</div>`};
+  return `<div class="f"><label for="f_${f}">${l}</label>${inp}${f==='ek'&&cat==='liz'?`<small style="color:var(--mute)" id="ekh"></small>`:''}</div>`};
  const fs=c.f,grid=[];
  for(let i=0;i<fs.length;i++){const f=fs[i];if(['liste','vk','ek'].includes(f)&&fs.includes('liste')){if(f==='liste')grid.push(`<div class="row3">${fld('liste')}${fld('vk')}${fld('ek')}</div>`);continue}
   if(f==='lz'&&fs.includes('weg')){grid.push(`<div class="row2">${fld('lz')}${fld('weg')}</div>`);continue}if(f==='weg')continue;
-  if(f==='datum'){grid.push(`<div class="row2">${fld('datum')}${fs.includes('art')?'':'<div></div>'}</div>`);continue}
+  if(f==='hst')continue;
+  if(f==='datum'){grid.push(`<div class="row2">${fld('datum')}${fs.includes('hst')?fld('hst'):fs.includes('art')?'':'<div></div>'}</div>`);continue}
   grid.push(fld(f))}
  $('frm').innerHTML=`<h2 style="margin-top:0">${cur.id?'Bearbeiten':'Neu'}: ${c.n}</h2>
  ${grid.join('')}${fld('notiz')}
@@ -359,10 +371,11 @@ function openEntry(cat,e,copy){
 }
 function readForm(){
  const o={cat:cur.cat};for(const el of $('frm').querySelectorAll('[name]')){const f=el.name,d=FIELDS[f];o[f]=d.t==='num'?(el.value.trim()===''?'':num(el.value)):el.value.trim()}
- if(o.cat==='liz'&&o.ek===''&&num(o.liste)>0)o.ek=Math.round(num(o.liste)*(1-S.R.lizHersteller)*100)/100,o._ekAuto=true;
+ if(o.cat==='liz'&&o.ek===''&&num(o.liste)>0)o.ek=Math.round(num(o.liste)*(1-vMarge(o.hst))*100)/100,o._ekAuto=true;
  return o;
 }
 function upd(){const o=readForm(),r=calc(o,S.R);
+ if($('ekh'))$('ekh').textContent=`Leer lassen = automatisch Listenpreis − ${pct.format(vMarge(o.hst))} Marge ${o.hst||''}`;
  $('calc').innerHTML=`<div><div class="v">${eur.format(r.ziel)}</div><div class="l">zählt für das persönliche Ziel</div></div><div><div class="v">${eur.format(r.herol)}</div><div class="l">zählt für HEROL gesamt (real)</div></div><div class="x">${E(r.x)}${o._ekAuto?' · EK automatisch '+eur2.format(o.ek):''}${o.datum&&!r.inYear?` · Achtung: Datum liegt nicht in ${S.R.year} und zählt nicht mit`:''}</div>`}
 async function saveEntry(){
  const o=readForm();delete o._ekAuto;
@@ -387,10 +400,16 @@ async function delEntry(){
 let tt;function toast(msg,undo){$('tmsg').textContent=msg;$('tbtn').classList.toggle('hide',!undo);S.undo=undo||null;$('toast').classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.add('hide'),undo?8000:2500)}
 
 /* ----- Team & Regeln (Admin) ----- */
+function vendorEditor(){
+ return `<div class="fx" style="border:0;padding-bottom:0"><div><b>Hersteller und Marge</b><p>Für den automatischen EK: EK = Listenpreis × (1 − Marge)</p></div><span></span></div>
+ <div id="vend">${vendors().map(v=>vRow(v.n,v.m)).join('')}</div>
+ <p style="margin:8px 0 4px"><button type="button" id="addv">+ Hersteller hinzufügen</button></p>`;
+}
+const vRow=(n,m)=>`<div class="fx" data-vrow="1" style="grid-template-columns:minmax(0,1fr) 170px auto"><input data-vn aria-label="Hersteller" value="${E(n)}" placeholder="Name"><input data-vm aria-label="Marge" inputmode="decimal" value="${m===''?'':pct1.format(m)}" placeholder="z. B. 20 %"><button type="button" class="link" data-rmv="1">Entfernen</button></div>`;
 function renderTeam(){
  const R=S.R;
  const fx=[
-  ['Lizenzen (SYNQline)',[['lizHersteller','Herstellermarge (für automatischen EK)','EK = Listenpreis × (1 − Wert)'],['lizMehr','Mehrjahresverträge: Anrechnung je Folgejahr','Marge × 12 × (Laufzeit − 1) × Faktor, nur fürs persönliche Ziel']],'lizBasis'],
+  ['Lizenzen',[['lizMehr','Mehrjahresverträge: Anrechnung je Folgejahr','Marge × 12 × (Laufzeit − 1) × Faktor, nur fürs persönliche Ziel']],'lizBasis'],
   ['Hosting / Druckservice',[['hostMehr','Mehrjahresverträge: Anrechnung je Folgejahr','wie bei Lizenzen']],'hostBasis'],
   ['ABO',[['aboBasic','Anrechnung Basic','Anteil des Jahreswerts fürs persönliche Ziel'],['aboHoeher','Anrechnung höherwertig','Anteil des Jahreswerts fürs persönliche Ziel']]],
   ['Support Advance',[['support','Anrechnung','Anteil des Jahreswerts']]],
@@ -416,13 +435,16 @@ function renderTeam(){
  <div class="panel row2"><div><label for="r_year">Geschäftsjahr</label><input id="r_year" inputmode="numeric" value="${R.year}"></div><div><label for="r_totalTarget">Umsatzziel Sales gesamt (€)</label><input id="r_totalTarget" inputmode="decimal" value="${fmtIn(R.totalTarget)}"></div></div>
  <h2>Anrechnungsfaktoren</h2>
  <p class="note">Faktoren als Dezimalzahl oder Prozent eingeben (0,1 oder 10 %). Voreingestellt sind die Werte aus der Excel.</p>
- ${fx.map(([t,list,basis])=>`<div class="panel" style="margin-top:12px"><h3>${t}</h3>${list.map(([k,l,h])=>`<div class="fx"><div><b>${l}</b><p>${h}</p></div><input id="r_${k}" inputmode="decimal" value="${pct1.format(R[k])}"></div>`).join('')}
+ ${fx.map(([t,list,basis])=>`<div class="panel" style="margin-top:12px"><h3>${t}</h3>${t==='Lizenzen'?vendorEditor():''}${list.map(([k,l,h])=>`<div class="fx"><div><b>${l}</b><p>${h}</p></div><input id="r_${k}" inputmode="decimal" value="${pct1.format(R[k])}"></div>`).join('')}
   ${basis?`<div class="fx"><div><b>Basis fürs persönliche Ziel</b><p>Reale Marge (VK − EK) oder unrabattierte Marge (Listenpreis − EK)</p></div><select id="r_${basis}"><option value="real" ${R[basis]!=='liste'?'selected':''}>reale Marge</option><option value="liste" ${R[basis]==='liste'?'selected':''}>unrabattiert</option></select></div>`:''}</div>`).join('')}
  <div class="toolbar"><span></span><button class="pri" id="saver">Regeln speichern</button></div>`;
 }
 async function saveRules(){
  const o={...S.R};
  o.year=Math.round(num($('r_year').value))||DEF_RULES.year;o.totalTarget=num($('r_totalTarget').value);
+ const pf=s=>{s=String(s).trim();return s.includes('%')?num(s.replace('%',''))/100:num(s)};
+ const vs=[...document.querySelectorAll('[data-vrow]')].map(r=>({n:r.querySelector('[data-vn]').value.trim(),m:pf(r.querySelector('[data-vm]').value)})).filter(v=>v.n);
+ if(vs.length)o.vendors=vs;
  for(const k of Object.keys(DEF_RULES)){const el=$('r_'+k);if(!el||k==='year'||k==='totalTarget')continue;
   if(el.tagName==='SELECT')o[k]=el.value;else{const s=el.value.trim();o[k]=s.includes('%')?num(s.replace('%',''))/100:num(s)}}
  try{await S.db.doc('config/rules').set(o);toast('Regeln gespeichert')}catch(e){toast('Speichern fehlgeschlagen')}
@@ -455,7 +477,7 @@ function renderHelp(){
  <h1>So wird gerechnet</h1>
  <p class="sub" style="color:var(--mute);margin:10px 0 18px">Die Logik entspricht der Excel „Umsatzberechnung 2027“. Es gibt immer zwei Werte: <b>Umsatz HEROL</b> (real, für die Gesamt-Zielerreichung von ${eur.format(R.totalTarget)}) und <b>Angerechnet</b> (mit Faktoren, für das persönliche Ziel).</p>
  <div class="panel" style="padding:0"><table class="stack"><thead><tr><th>Kategorie</th><th>Umsatz HEROL (real)</th><th>Angerechnet fürs persönliche Ziel</th></tr></thead><tbody>
- <tr><td>Lizenzen</td><td>(VK − EK) × 12</td><td>Marge × 12 + Marge × 12 × (Laufzeit − 1) × ${P(R.lizMehr)}</td></tr>
+ <tr><td>Lizenzen (${vendors().map(v=>E(v.n)+' '+P(v.m)).join(', ')})</td><td>(VK − EK) × 12</td><td>Marge × 12 + Marge × 12 × (Laufzeit − 1) × ${P(R.lizMehr)}</td></tr>
  <tr><td>Hosting / Druckservice</td><td>(VK − EK) × 12</td><td>Marge × 12 + Marge × 12 × (Laufzeit − 1) × ${P(R.hostMehr)}</td></tr>
  <tr><td>ABO</td><td>VK × 12</td><td>Basic: × ${P(R.aboBasic)} · höherwertig: × ${P(R.aboHoeher)}</td></tr>
  <tr><td>Support Advance</td><td>VK × 12</td><td>× ${P(R.support)}</td></tr>
@@ -465,7 +487,7 @@ function renderHelp(){
  </tbody></table></div>
  <h3>Monat</h3><p>Jeder Eintrag zählt im Monat seines Auftragsdatums (bei Tipp-Geberschaft: Rechnungsdatum). Einträge außerhalb von ${R.year} werden angezeigt, zählen aber nicht.</p>
  <h3>Zielerreichung im Jahresverlauf</h3><p>Kumuliert erreicht ÷ kumuliert geplant (Ziel ÷ 12 je Monat) – genau wie Zeile 18 der Excel.</p>
- <h3>Lizenzen: EK automatisch</h3><p>Wird der EK leer gelassen, rechnet das Tool Listenpreis − ${P(R.lizHersteller)} (SYNQline-Marge).</p>
+ <h3>Lizenzen: EK automatisch</h3><p>Wird der EK leer gelassen, rechnet das Tool Listenpreis minus Herstellermarge: ${vendors().map(v=>E(v.n)+' '+P(v.m)).join(', ')}. Die Liste pflegt der Admin unter „Team &amp; Regeln“.</p>
  <h3>Wer sieht was?</h3><ul>
  <li><b>Mitarbeitende</b> sehen und bearbeiten nur ihre eigenen Einträge und ihre eigene Zielerreichung.</li>
  <li><b>Admins</b> (Vertriebsleitung) sehen alle Personen, die Gesamt-Zielerreichung, können für alle erfassen und Ziele, Faktoren und Team pflegen.</li></ul>
@@ -485,6 +507,8 @@ document.addEventListener('click',async ev=>{
  if(b.id==='del')return delEntry();
  if(b.id==='tbtn'){const u=S.undo;$('toast').classList.add('hide');if(u)try{await u()}catch(e){toast('Wiederherstellen fehlgeschlagen')}return}
  if(b.id==='saver')return saveRules();
+ if(b.id==='addv'){$('vend').insertAdjacentHTML('beforeend',vRow('',''));$('vend').lastElementChild.querySelector('input').focus();return}
+ if(d.rmv){b.closest('[data-vrow]').remove();return}
  if(b.id==='savet')return saveTeam(collectTeam());
  if(b.id==='xls')return exportXlsx(b);
  if(b.id==='addm'){const k=$('nk').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''),n=$('nn').value.trim();if(!k||!n)return toast('Kürzel und Name angeben');const t=collectTeam();if(t[k])return toast('Kürzel existiert schon');t[k]={name:n,target:200000,uid:'',order:Object.keys(t).length+1};return saveTeam(t)}
@@ -497,6 +521,7 @@ document.addEventListener('click',async ev=>{
  if(d.unreq){try{await S.db.doc('requests/'+S.me).delete()}catch(e){}return}
 });
 $('frm').addEventListener('input',()=>upd());
+$('dlg').addEventListener('close',()=>{if(S.ready)render()});
 $('frm').addEventListener('submit',ev=>{ev.preventDefault();saveEntry()});
 document.addEventListener('input',ev=>{
  const t=ev.target;
@@ -534,9 +559,9 @@ async function exportXlsx(btn){
    const e=entriesOf(k),tg=num(m.target);
    const z=X.utils.aoa_to_sheet([['Umsatzaufstellung Sales '+R.year+' '+k+' ('+m.name+')'],['Umsatzziel '+R.year,tg],['Faktor-Werte zur realen Ziel-Erreichung'],[],...mat(e,'ziel',tg/12)]);
    z['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,z,('Zielerreichung '+k).slice(0,31));
-   const rows=[['Kategorie','Datum','Kunde / Projekt','Preisliste Hersteller (mtl.)','VK HEROL (mtl.)','EK HEROL (mtl.)','Laufzeit (Jahre)','Vertriebsweg','ABO-Art','Angebots-/Umsatzwert','Umsatz HEROL (real)','Angerechnet (Ziel)','Notiz']];
-   for(const x of e.slice().sort((a,b)=>String(a.datum).localeCompare(String(b.datum)))){const r=calc(x,R);rows.push([CAT[x.cat]?.n||x.cat,fmtDate(x.datum),x.projekt||'',x.liste===''?'':num(x.liste)||'',x.vk===''?'':num(x.vk)||'',x.ek===''?'':num(x.ek)||'',x.lz||'',x.weg||'',x.art?(x.art==='hoeher'?'höherwertig':'Basic'):'',num(x.wert)||'',r2(r.herol),r2(r.ziel),x.notiz||''])}
-   const u=X.utils.aoa_to_sheet(rows);u['!cols']=[{wch:22},{wch:11},{wch:30},...Array(9).fill({wch:14}),{wch:30}];X.utils.book_append_sheet(wb,u,('Umsatz '+k).slice(0,31));
+   const rows=[['Kategorie','Hersteller','Datum','Kunde / Projekt','Preisliste Hersteller (mtl.)','VK HEROL (mtl.)','EK HEROL (mtl.)','Laufzeit (Jahre)','Vertriebsweg','ABO-Art','Angebots-/Umsatzwert','Umsatz HEROL (real)','Angerechnet (Ziel)','Notiz']];
+   for(const x of e.slice().sort((a,b)=>String(a.datum).localeCompare(String(b.datum)))){const r=calc(x,R);rows.push([CAT[x.cat]?.n||x.cat,x.cat==='liz'?hstOf(x):'',fmtDate(x.datum),x.projekt||'',x.liste===''?'':num(x.liste)||'',x.vk===''?'':num(x.vk)||'',x.ek===''?'':num(x.ek)||'',x.lz||'',x.weg||'',x.art?(x.art==='hoeher'?'höherwertig':'Basic'):'',num(x.wert)||'',r2(r.herol),r2(r.ziel),x.notiz||''])}
+   const u=X.utils.aoa_to_sheet(rows);u['!cols']=[{wch:22},{wch:14},{wch:11},{wch:30},...Array(9).fill({wch:14}),{wch:30}];X.utils.book_append_sheet(wb,u,('Umsatz '+k).slice(0,31));
   }
   const buf=X.write(wb,{type:'array',bookType:'xlsx'});
   await S.dl.save({filename:`Umsatzberechnung_${R.year}_Stand_${today()}.xlsx`,data:new Blob([buf])});
