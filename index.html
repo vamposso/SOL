@@ -173,7 +173,7 @@ const vendors=()=>(Array.isArray(S.R.vendors)&&S.R.vendors.length?S.R.vendors:DE
 const hstOf=e=>e.hst||vendors()[0].n;
 const vMarge=n=>(vendors().find(v=>v.n===n)||vendors()[0]).m;
 function calc(e,R){
- const c=e.cat,vk=num(e.vk),ek=num(e.ek),li=num(e.liste),lz=Math.max(1,num(e.lz)||1),w=num(e.wert);
+ const c=e.cat,li=num(e.liste),ekAuto=c==='liz'&&(e.ek===''||e.ek==null)&&li>0,ek=ekAuto?Math.round(li*(1-vMarge(hstOf(e)))*100)/100:num(e.ek),vk=num(e.vk),lz=Math.max(1,num(e.lz)||1),w=num(e.wert);
  let herol=0,ziel=0,x='';
  if(c==='liz'||c==='host'){
   const marge=vk-ek, basis=(R[c+'Basis']==='liste'&&li>0)?li-ek:marge, fm=R[c+'Mehr'];
@@ -185,7 +185,7 @@ function calc(e,R){
  else if(c==='dl'){herol=w;ziel=w*R.dl;x=`Angebotswert ${eur.format(w)} · angerechnet ${pct.format(R.dl)}`}
  else if(c==='tipp'){herol=w;ziel=w*R.tipp;x=`Umsatz ${eur.format(w)} · angerechnet ${pct.format(R.tipp)}`}
  const d=String(e.datum||''),y=+d.slice(0,4),m=+d.slice(5,7)-1;
- return {herol,ziel,x,inYear:y===R.year&&m>=0,m};
+ return {herol,ziel,x,ek,ekAuto,inYear:y===R.year&&m>=0,m};
 }
 /* Monatsmatrix je Kategorie: key = 'ziel' oder 'herol' */
 function matrix(entries,R,key){
@@ -371,14 +371,13 @@ function openEntry(cat,e,copy){
 }
 function readForm(){
  const o={cat:cur.cat};for(const el of $('frm').querySelectorAll('[name]')){const f=el.name,d=FIELDS[f];o[f]=d.t==='num'?(el.value.trim()===''?'':num(el.value)):el.value.trim()}
- if(o.cat==='liz'&&o.ek===''&&num(o.liste)>0)o.ek=Math.round(num(o.liste)*(1-vMarge(o.hst))*100)/100,o._ekAuto=true;
  return o;
 }
 function upd(){const o=readForm(),r=calc(o,S.R);
  if($('ekh'))$('ekh').textContent=`Leer lassen = automatisch Listenpreis − ${pct.format(vMarge(o.hst))} Marge ${o.hst||''}`;
- $('calc').innerHTML=`<div><div class="v">${eur.format(r.ziel)}</div><div class="l">zählt für das persönliche Ziel</div></div><div><div class="v">${eur.format(r.herol)}</div><div class="l">zählt für HEROL gesamt (real)</div></div><div class="x">${E(r.x)}${o._ekAuto?' · EK automatisch '+eur2.format(o.ek):''}${o.datum&&!r.inYear?` · Achtung: Datum liegt nicht in ${S.R.year} und zählt nicht mit`:''}</div>`}
+ $('calc').innerHTML=`<div><div class="v">${eur.format(r.ziel)}</div><div class="l">zählt für das persönliche Ziel</div></div><div><div class="v">${eur.format(r.herol)}</div><div class="l">zählt für HEROL gesamt (real)</div></div><div class="x">${E(r.x)}${r.ekAuto?' · EK automatisch '+eur2.format(r.ek):''}${o.datum&&!r.inYear?` · Achtung: Datum liegt nicht in ${S.R.year} und zählt nicht mit`:''}</div>`}
 async function saveEntry(){
- const o=readForm();delete o._ekAuto;
+ const o=readForm();
  const err=t=>{$('ferr').textContent=t;$('ferr').classList.remove('hide')};
  if(!o.datum)return err('Bitte ein Datum eingeben.');
  if(!o.projekt)return err('Bitte Kunde / Projekt eingeben.');
@@ -560,7 +559,7 @@ async function exportXlsx(btn){
    const z=X.utils.aoa_to_sheet([['Umsatzaufstellung Sales '+R.year+' '+k+' ('+m.name+')'],['Umsatzziel '+R.year,tg],['Faktor-Werte zur realen Ziel-Erreichung'],[],...mat(e,'ziel',tg/12)]);
    z['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,z,('Zielerreichung '+k).slice(0,31));
    const rows=[['Kategorie','Hersteller','Datum','Kunde / Projekt','Preisliste Hersteller (mtl.)','VK HEROL (mtl.)','EK HEROL (mtl.)','Laufzeit (Jahre)','Vertriebsweg','ABO-Art','Angebots-/Umsatzwert','Umsatz HEROL (real)','Angerechnet (Ziel)','Notiz']];
-   for(const x of e.slice().sort((a,b)=>String(a.datum).localeCompare(String(b.datum)))){const r=calc(x,R);rows.push([CAT[x.cat]?.n||x.cat,x.cat==='liz'?hstOf(x):'',fmtDate(x.datum),x.projekt||'',x.liste===''?'':num(x.liste)||'',x.vk===''?'':num(x.vk)||'',x.ek===''?'':num(x.ek)||'',x.lz||'',x.weg||'',x.art?(x.art==='hoeher'?'höherwertig':'Basic'):'',num(x.wert)||'',r2(r.herol),r2(r.ziel),x.notiz||''])}
+   for(const x of e.slice().sort((a,b)=>String(a.datum).localeCompare(String(b.datum)))){const r=calc(x,R);rows.push([CAT[x.cat]?.n||x.cat,x.cat==='liz'?hstOf(x):'',fmtDate(x.datum),x.projekt||'',x.liste===''?'':num(x.liste)||'',x.vk===''?'':num(x.vk)||'',r.ek||'',x.lz||'',x.weg||'',x.art?(x.art==='hoeher'?'höherwertig':'Basic'):'',num(x.wert)||'',r2(r.herol),r2(r.ziel),x.notiz||''])}
    const u=X.utils.aoa_to_sheet(rows);u['!cols']=[{wch:22},{wch:14},{wch:11},{wch:30},...Array(9).fill({wch:14}),{wch:30}];X.utils.book_append_sheet(wb,u,('Umsatz '+k).slice(0,31));
   }
   const buf=X.write(wb,{type:'array',bookType:'xlsx'});
