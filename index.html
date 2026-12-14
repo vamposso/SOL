@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Umsatzberechnung 2027</title>
+<meta name="claude:search" content="Gemeinsames Vertriebs-Tool zur Umsatzberechnung und Zielerreichung: Mitarbeitende erfassen Lizenzen, Hosting, ABOs, Support, Payroll, Dienstleistung und Tipp-Umsätze, das Tool rechnet Anrechnungsfaktoren und Hochrechnungen automatisch. Dashboards zeigen Zielerreichung je Person und gesamt pro Monat mit Diagrammen und Excel-Export. Ähnlich einem Sales-Tracker oder einer Provisions- und Umsatzplanung.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#5a6070,#9aa1b2);
+--line:light-dark(#dfe2e8,#262b36);--soft:light-dark(#f3f5f8,#161a22);--card:light-dark(#ffffff,#13171e);
+--pr:light-dark(#0b4f8a,#6fb0ee);--prs:light-dark(#e3eef8,#132a40);--cr:light-dark(#c1121f,#ff6b74);--crs:light-dark(#fbe7e8,#3a1418);
+--ok:light-dark(#0b4f8a,#6fb0ee)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+h1,h2,h3{font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.01em}
+h2{font-size:24px;margin:34px 0 12px}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 10px}
+a{color:var(--pr)}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 16px;min-height:44px}
+button:hover{border-color:var(--pr)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pr);outline-offset:2px}
+button.pri{background:var(--pr);color:var(--bg);border-color:var(--pr);font-weight:600}
+button.dang{color:var(--cr);border-color:var(--cr)}
+button.link{border:0;background:none;padding:6px 8px;color:var(--pr);min-height:36px}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:44px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.top{background:var(--pr);color:#fff}
+:root[data-theme=dark] header.top{background:#0b2a47}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) header.top{background:#0b2a47}}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:12px 0}
+.brand{font-weight:700;font-size:19px;margin-right:auto}
+.who{font-size:14px;opacity:.9}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:0}
+nav.tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#fff;opacity:.8;padding:10px 14px}
+nav.tabs button[aria-current=true]{opacity:1;border-bottom-color:#fff;font-weight:600}
+main{padding:26px 0 60px}
+.lead{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:end;margin-bottom:22px}
+@media(max-width:820px){.lead{grid-template-columns:minmax(0,1fr)}}
+.lead .sub{color:var(--mute);margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px}
+.kpi .v{font-size:28px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:14px;color:var(--mute)}
+.kpi .v.neg{color:var(--cr)}
+.panel{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:18px}
+.chart{width:100%;height:300px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600}
+tr.sum td{font-weight:600;border-top:2px solid var(--ink)}
+tr.pct td{color:var(--pr);font-weight:600}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cats button{text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px 14px}
+.cats b{font-size:16px}.cats small{color:var(--mute);font-size:13px;line-height:1.3}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chips button{min-height:36px;padding:6px 12px;border-radius:999px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--prs);border-color:var(--pr);color:var(--pr);font-weight:600}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:600px){.row2,.row3{grid-template-columns:minmax(0,1fr)}}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.note{background:var(--soft);border-radius:10px;padding:12px 14px;font-size:15px;color:var(--mute)}
+.warn{background:var(--crs);color:var(--cr);border-radius:10px;padding:12px 14px;font-size:15px}
+.hbar{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.hbar .t{height:14px;background:var(--soft);border-radius:4px;overflow:hidden}
+.hbar .t span{display:block;height:100%;background:var(--pr)}
+@media(max-width:600px){.hbar{grid-template-columns:minmax(0,1fr) auto}.hbar .t{grid-column:1/-1;order:3}}
+.list td .acts{display:flex;gap:2px;justify-content:flex-end}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:18px 0 6px}
+.toolbar input{max-width:280px}
+dialog{border:0;border-radius:14px;padding:0;width:min(640px,calc(100vw - 24px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,15,25,.5)}
+.dlg{padding:22px}
+.dlg .f{margin-bottom:14px}
+.dlg .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:8px}
+.calc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:var(--prs);border-radius:10px;padding:12px 14px;margin:6px 0 14px}
+.calc .v{font-size:22px;font-weight:600;color:var(--pr);font-variant-numeric:tabular-nums}
+.calc .l{font-size:13px;color:var(--mute)}
+.calc .x{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;z-index:9;max-width:calc(100vw - 24px)}
+.toast button{background:none;color:inherit;border-color:currentColor;min-height:36px;padding:4px 12px}
+.status{font-size:13px;opacity:.85}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.hide{display:none!important}
+.fx{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:10px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.fx p{margin:0;font-size:14px;color:var(--mute)}
+.mrow{display:grid;grid-template-columns:90px minmax(0,1fr) 140px minmax(0,1.3fr) auto;gap:10px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line)}
+@media(max-width:820px){.mrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.hits{border:1px solid var(--line);border-radius:8px;margin-top:4px;max-height:200px;overflow:auto}
+.hits button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line)}
+.help h3{margin-top:20px}
+.help li{margin-bottom:6px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+ <div class="wrap">
+  <div class="bar">
+   <div class="brand">Umsatzberechnung <span id="yr">2027</span></div>
+   <span class="who" id="who">Verbinde …</span>
+   <span class="status" id="st"></span>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Bereiche"></nav>
+ </div>
+</header>
+<main><div class="wrap" id="app"><p class="empty">Daten werden geladen …</p></div></main>
+
+<dialog id="dlg"><form class="dlg" id="frm" method="dialog"></form></dialog>
+<div class="toast hide" id="toast" role="status"><span id="tmsg"></span><button id="tbtn" class="hide">Rückgängig</button></div>
+
+<script>
+{
+/* ---------- Grundlagen ---------- */
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const MS=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const eur2=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:0});
+const pct1=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1});
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').trim().replace(/[€\s]/g,'');if(!s)return 0;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:0};
+const fmtIn=v=>v===''||v==null?'':String(v).replace('.',',');
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+/* Standardwerte = Werte aus der Excel "Umsatzberechnung_2027.xlsx" */
+const DEF_RULES={year:2027,totalTarget:6500000,
+ lizHersteller:0.30, lizMehr:0.10, lizBasis:'real',
+ hostMehr:0.10, hostBasis:'real',
+ aboBasic:0.80, aboHoeher:0.10,
+ support:0.10, payroll:0.20, payrollMehr:0.10, dl:0.10, tipp:1.00};
+const DEF_TEAM={NDR:{name:'Nadja',target:200000,uid:'',order:1},MGA:{name:'Marina',target:200000,uid:'',order:2},CFA:{name:'Christian',target:200000,uid:'',order:3}};
+
+const CATS=[
+ {k:'liz',n:'Lizenzen',d:'SYNQline, monatlich',f:['datum','projekt','liste','vk','ek','lz','weg']},
+ {k:'host',n:'Hosting / Druckservice',d:'monatlich',f:['datum','projekt','liste','vk','ek','lz','weg']},
+ {k:'abo',n:'ABO',d:'Basic oder höherwertig',f:['datum','projekt','vk','art']},
+ {k:'sup',n:'Support Advance',d:'monatlich',f:['datum','projekt','vk']},
+ {k:'pay',n:'Payroll Service',d:'monatlich / geplanter Wert',f:['datum','projekt','vk','lz']},
+ {k:'dl',n:'Dienstleistung',d:'laut Angebot',f:['datum','projekt','wert']},
+ {k:'tipp',n:'Tipp-Geberschaft',d:'Saneware, Cataara u. a.',f:['datum','projekt','wert']}];
+const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+const FIELDS={
+ datum:{l:'Auftragsdatum',t:'date'},
+ projekt:{l:'Kunde / Projekt',t:'text'},
+ liste:{l:'Preisliste Hersteller (mtl.)',t:'num'},
+ vk:{l:'Verkaufspreis HEROL (mtl.)',t:'num'},
+ ek:{l:'HEROL EK (mtl.)',t:'num'},
+ lz:{l:'Vertragslaufzeit (Jahre)',t:'num'},
+ weg:{l:'Vertriebsweg',t:'sel',o:[['direkt','direkt'],['indirekt','indirekt']]},
+ art:{l:'ABO-Art',t:'sel',o:[['basic','Basic'],['hoeher','höherwertig']]},
+ wert:{l:'Angebotswert ohne Reisekosten / optionale Positionen',t:'num'},
+ notiz:{l:'Notiz (optional)',t:'text'}};
+
+/* ---------- Rechenlogik ---------- */
+function calc(e,R){
+ const c=e.cat,vk=num(e.vk),ek=num(e.ek),li=num(e.liste),lz=Math.max(1,num(e.lz)||1),w=num(e.wert);
+ let herol=0,ziel=0,x='';
+ if(c==='liz'||c==='host'){
+  const marge=vk-ek, basis=(R[c+'Basis']==='liste'&&li>0)?li-ek:marge, fm=R[c+'Mehr'];
+  herol=marge*12; const zb=basis*12, mehr=basis*12*(lz-1)*fm; ziel=zb+mehr;
+  x=`Marge ${eur2.format(marge)} × 12 = ${eur.format(herol)}`+(lz>1?` · Mehrjahres-Anrechnung ${eur.format(mehr)} (${lz-1} Folgejahr(e) × ${pct.format(fm)})`:'')+(basis!==marge?` · Ziel auf unrabattierte Marge ${eur2.format(basis)}`:'');
+ }else if(c==='abo'){herol=vk*12;const f=e.art==='hoeher'?R.aboHoeher:R.aboBasic;ziel=herol*f;x=`${eur2.format(vk)} × 12 = ${eur.format(herol)} · angerechnet ${pct.format(f)} (${e.art==='hoeher'?'höherwertig':'Basic'})`}
+ else if(c==='sup'){herol=vk*12;ziel=herol*R.support;x=`${eur2.format(vk)} × 12 = ${eur.format(herol)} · angerechnet ${pct.format(R.support)}`}
+ else if(c==='pay'){herol=vk*12;const mehr=vk*12*(lz-1)*R.payrollMehr;ziel=herol*R.payroll+mehr;x=`${eur2.format(vk)} × 12 = ${eur.format(herol)} · angerechnet ${pct.format(R.payroll)}`+(lz>1?` + Mehrjahres-Anrechnung ${eur.format(mehr)}`:'')}
+ else if(c==='dl'){herol=w;ziel=w*R.dl;x=`Angebotswert ${eur.format(w)} · angerechnet ${pct.format(R.dl)}`}
+ else if(c==='tipp'){herol=w;ziel=w*R.tipp;x=`Umsatz ${eur.format(w)} · angerechnet ${pct.format(R.tipp)}`}
+ const d=String(e.datum||''),y=+d.slice(0,4),m=+d.slice(5,7)-1;
+ return {herol,ziel,x,inYear:y===R.year&&m>=0,m};
+}
+/* Monatsmatrix je Kategorie: key = 'ziel' oder 'herol' */
+function matrix(entries,R,key){
+ const M=Object.fromEntries(CATS.map(c=>[c.k,Array(12).fill(0)]));
+ for(const e of entries){const r=calc(e,R);if(r.inYear&&M[e.cat])M[e.cat][r.m]+=r[key]}
+ const tot=Array(12).fill(0);for(const c of CATS)M[c.k].forEach((v,i)=>tot[i]+=v);
+ return {M,tot};
+}
+
+/* ---------- Zustand ---------- */
+const S={db:null,user:null,dl:null,me:'',admin:false,owner:false,R:{...DEF_RULES},team:null,teamLoaded:false,
+ ent:{},req:[],view:'dash',who:'',filt:'all',q:'',names:{},subs:{},ready:false,undo:null,writable:true};
+const team=()=>S.team||DEF_TEAM;
+const members=()=>Object.entries(team()).sort((a,b)=>(a[1].order||9)-(b[1].order||9));
+const myKey=()=>{for(const[k,m]of members())if(m.uid&&m.uid===S.me)return k;return ''};
+const entriesOf=k=>{const u=team()[k]?.uid;return u?(S.ent[u]||[]):[]};
+const allEntries=()=>members().flatMap(([k])=>entriesOf(k).map(e=>({...e,_k:k})));
+
+/* ---------- Oberfläche ---------- */
+function tabs(){
+ const t=[['dash','Meine Zahlen'],['list','Einträge'],];
+ if(S.admin)t.splice(0,0,['total','Gesamt']),t.push(['team','Team & Regeln']);
+ t.push(['help','So wird gerechnet']);
+ if(S.admin&&!myKey())t.splice(t.findIndex(x=>x[0]==='dash'),1,['dash','Mitarbeitende']);
+ $('tabs').innerHTML=t.map(([k,n])=>`<button data-v="${k}" aria-current="${S.view===k}">${n}</button>`).join('');
+}
+function setView(v){S.view=v;location.hash=v;render()}
+function render(){
+ tabs();
+ $('yr').textContent=S.R.year;
+ $('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':myKey()?' · '+myKey():'');
+ const k=myKey();
+ if(!S.admin&&!k){return renderJoin()}
+ if(!S.who||!team()[S.who])S.who=k||members()[0]?.[0]||'';
+ const v=S.view;
+ if(v==='total'&&S.admin)renderTotal();
+ else if(v==='list')renderList();
+ else if(v==='team'&&S.admin)renderTeam();
+ else if(v==='help')renderHelp();
+ else renderDash();
+}
+function personPicker(){
+ if(!S.admin)return '';
+ return `<div class="chips" role="group" aria-label="Person">${members().map(([k,m])=>`<button data-who="${E(k)}" aria-pressed="${S.who===k}">${E(m.name)} <span class="tag">${E(k)}</span></button>`).join('')}</div>`;
+}
+function stand(){const d=new Date(),y=d.getFullYear();return y<S.R.year?0:y>S.R.year?12:d.getMonth()+1}
+
+/* ----- Dashboard einer Person ----- */
+function renderDash(){
+ const k=S.who,m=team()[k];
+ if(!m){$('app').innerHTML=`<p class="empty">Noch keine Mitarbeitenden angelegt.</p>`;return}
+ const ents=entriesOf(k),R=S.R,{M,tot}=matrix(ents,R,'ziel');
+ const sum=tot.reduce((a,b)=>a+b,0),tg=num(m.target)||0,st=stand();
+ const planTo=tg/12*st,cumTo=tot.slice(0,st).reduce((a,b)=>a+b,0);
+ const isMe=k===myKey();
+ $('app').innerHTML=`${personPicker()}
+ <section class="lead"><div>
+  <h1>${E(isMe?'Du hast':m.name+' hat')} ${pct.format(tg?sum/tg:0)} des Jahresziels erreicht</h1>
+  <p class="sub">${eur.format(sum)} von ${eur.format(tg)} angerechnet · ${ents.length} Einträge · Faktor-Werte zur realen Ziel-Erreichung</p>
+  ${!m.uid?`<p class="warn">Für ${E(m.name)} ist noch kein Konto verknüpft. Unter „Team &amp; Regeln“ zuordnen.</p>`:''}
+ </div><div class="kpis">
+  <div class="kpi"><div class="v">${eur.format(sum)}</div><div class="l">angerechnet ${R.year}</div></div>
+  <div class="kpi"><div class="v">${eur.format(Math.max(0,tg-sum))}</div><div class="l">fehlen bis Jahresziel</div></div>
+  ${st>0?`<div class="kpi"><div class="v ${cumTo<planTo?'neg':''}">${pct.format(planTo?cumTo/planTo:0)}</div><div class="l">Plan-Erreichung bis ${MON[st-1]}</div></div>
+  <div class="kpi"><div class="v ${cumTo<planTo?'neg':''}">${(cumTo-planTo>=0?'+':'')+eur.format(cumTo-planTo)}</div><div class="l">Abweichung zum Plan</div></div>`
+  :`<div class="kpi"><div class="v">${eur.format(tg/12)}</div><div class="l">Plan pro Monat</div></div><div class="kpi"><div class="v">${eur.format(sumHerol(ents))}</div><div class="l">Umsatz HEROL (real)</div></div>`}
+ </div></section>
+ <div class="panel"><svg class="chart" id="ch" role="img" aria-label="Angerechneter Umsatz pro Monat und kumuliert gegen Plan"></svg>
+ <div class="legend"><span><i style="background:var(--pr)"></i>angerechnet im Monat</span><span><i style="background:var(--ink);height:3px"></i>kumuliert</span><span><i style="background:var(--cr);height:3px"></i>Plan kumuliert</span></div></div>
+ <h2>Woher die Zahlen kommen</h2>${catBars(M)}
+ <h2>Monatsübersicht</h2>${matTable(M,tot,tg/12,true)}
+ <p style="margin-top:16px"><button class="pri" data-v="list">Einträge ansehen und erfassen</button></p>`;
+ drawChart($('ch'),tot,tg/12);
+}
+function sumHerol(ents){return ents.reduce((a,e)=>{const r=calc(e,S.R);return a+(r.inYear?r.herol:0)},0)}
+function catBars(M){
+ const v=CATS.map(c=>[c.n,M[c.k].reduce((a,b)=>a+b,0)]),mx=Math.max(1,...v.map(x=>x[1]));
+ return `<div class="panel">${v.map(([n,s])=>`<div class="hbar"><span>${n}</span><div class="t"><span style="width:${s/mx*100}%"></span></div><b>${eur.format(s)}</b></div>`).join('')}</div>`;
+}
+function matTable(M,tot,plan,withPct){
+ let cum=0,cp=0;const p=tot.map((v,i)=>{cum+=v;cp+=plan;return cp?cum/cp:0});
+ return `<div class="scroll panel" style="padding:0"><table><thead><tr><th>Monat</th>${MS.map(m=>`<th>${m}</th>`).join('')}<th>Summe</th></tr></thead><tbody>
+ ${CATS.map(c=>`<tr><td>${c.n}</td>${M[c.k].map(v=>`<td>${v?eur.format(v):'–'}</td>`).join('')}<td><b>${eur.format(M[c.k].reduce((a,b)=>a+b,0))}</b></td></tr>`).join('')}
+ <tr class="sum"><td>Umsatz erreicht</td>${tot.map(v=>`<td>${eur.format(v)}</td>`).join('')}<td>${eur.format(tot.reduce((a,b)=>a+b,0))}</td></tr>
+ <tr><td>Umsatz geplant</td>${tot.map(()=>`<td>${eur.format(plan)}</td>`).join('')}<td>${eur.format(plan*12)}</td></tr>
+ ${withPct?`<tr class="pct"><td>Zielerreichung im Jahresverlauf</td>${p.map(v=>`<td>${pct.format(v)}</td>`).join('')}<td></td></tr>`:''}
+ </tbody></table></div>`;
+}
+function drawChart(svg,tot,plan){
+ if(!svg)return;
+ const draw=()=>{
+  const W=svg.clientWidth||600,H=300,pl=62,pr=12,pt=14,pb=28,iw=W-pl-pr,ih=H-pt-pb;
+  let c=0;const cum=tot.map(v=>c+=v),pc=tot.map((_,i)=>plan*(i+1));
+  const mx=Math.max(1,...cum,...pc)*1.08,y=v=>pt+ih-v/mx*ih,bw=iw/12;
+  const ticks=[0,.25,.5,.75,1].map(t=>mx*t);
+  const short=v=>v>=1e6?(v/1e6).toLocaleString('de-DE',{maximumFractionDigits:1})+' Mio':v>=1e3?Math.round(v/1e3)+' T':Math.round(v)+'';
+  const line=(a,col,w)=>`<polyline fill="none" stroke="${col}" stroke-width="${w}" points="${a.map((v,i)=>`${pl+bw*i+bw/2},${y(v)}`).join(' ')}"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=ticks.map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${pl-8}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${short(t)} €</text>`).join('')
+  +tot.map((v,i)=>`<rect x="${pl+bw*i+bw*.2}" y="${y(v)}" width="${bw*.6}" height="${Math.max(0,ih+pt-y(v))}" fill="var(--pr)" opacity=".85"><title>${MON[i]}: ${eur.format(v)}</title></rect><text x="${pl+bw*i+bw/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${W<480?MS[i][0]:MS[i]}</text>`).join('')
+  +line(pc,'var(--cr)',2)+line(cum,'var(--ink)',2.5);
+ };
+ draw();const ro=new ResizeObserver(draw);ro.observe(svg);
+}
+
+/* ----- Gesamt (Admin) ----- */
+function renderTotal(){
+ const R=S.R,all=allEntries(),{M,tot}=matrix(all,R,'herol'),sum=tot.reduce((a,b)=>a+b,0),tg=R.totalTarget,st=stand();
+ const rows=members().map(([k,m])=>{const e=entriesOf(k),z=matrix(e,R,'ziel').tot.reduce((a,b)=>a+b,0),h=sumHerol(e);return {k,m,z,h,n:e.length}});
+ const mx=Math.max(1,...rows.map(r=>r.h));
+ $('app').innerHTML=`<section class="lead"><div>
+  <h1>Sales hat ${pct.format(tg?sum/tg:0)} des Umsatzziels ${R.year} erreicht</h1>
+  <p class="sub">${eur.format(sum)} von ${eur.format(tg)} · reale Werte (ohne Anrechnungsfaktoren) aus allen Einträgen des Teams</p>
+ </div><div class="kpis">
+  <div class="kpi"><div class="v">${eur.format(sum)}</div><div class="l">Umsatz/Marge real</div></div>
+  <div class="kpi"><div class="v">${eur.format(Math.max(0,tg-sum))}</div><div class="l">fehlen bis ${eur.format(tg)}</div></div>
+  <div class="kpi"><div class="v">${eur.format(tg/12)}</div><div class="l">Plan pro Monat</div></div>
+  <div class="kpi"><div class="v">${all.length}</div><div class="l">Einträge gesamt</div></div>
+ </div></section>
+ <div class="panel"><svg class="chart" id="ch" role="img" aria-label="Gesamtumsatz pro Monat und kumuliert gegen Plan"></svg>
+ <div class="legend"><span><i style="background:var(--pr)"></i>Umsatz im Monat</span><span><i style="background:var(--ink);height:3px"></i>kumuliert</span><span><i style="background:var(--cr);height:3px"></i>Plan kumuliert</span></div></div>
+ <h2>Je Person</h2>
+ <div class="panel" style="padding:0"><table class="stack"><thead><tr><th>Person</th><th>Umsatz HEROL (real)</th><th>Angerechnet (Ziel)</th><th>Persönliches Ziel</th><th>Erreicht</th></tr></thead><tbody>
+ ${rows.map(r=>`<tr><td><button class="link" data-who="${E(r.k)}" data-go="dash">${E(r.m.name)}</button> <span class="tag">${E(r.k)}</span>${r.m.uid?'':' <span class="tag">kein Konto</span>'}</td><td>${eur.format(r.h)}</td><td>${eur.format(r.z)}</td><td>${eur.format(num(r.m.target))}</td><td><b>${pct.format(num(r.m.target)?r.z/num(r.m.target):0)}</b></td></tr>`).join('')}
+ </tbody></table></div>
+ <h2>Gesamt-Zielerreichung nach Monat</h2>${matTable(M,tot,tg/12,true)}
+ <div class="toolbar"><span class="note">Export enthält alle Blätter wie bisher: Gesamt, je Person Zielerreichung und Einträge.</span><button id="xls" class="pri ${S.dl?'':'hide'}">Als Excel herunterladen</button></div>`;
+ drawChart($('ch'),tot,tg/12);
+}
+
+/* ----- Einträge ----- */
+function renderList(){
+ const k=S.who,m=team()[k];
+ if(!m){$('app').innerHTML=`<p class="empty">Keine Person ausgewählt.</p>`;return}
+ const canAdd=(S.admin||k===myKey())&&!!m.uid&&S.writable;
+ let ents=entriesOf(k).slice().sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));
+ if(S.filt!=='all')ents=ents.filter(e=>e.cat===S.filt);
+ const q=S.q.trim().toLowerCase();if(q)ents=ents.filter(e=>(String(e.projekt)+' '+String(e.notiz||'')).toLowerCase().includes(q));
+ const cnt=c=>entriesOf(k).filter(e=>c==='all'||e.cat===c).length;
+ $('app').innerHTML=`${personPicker()}
+ <h1>${k===myKey()?'Meine Einträge':'Einträge von '+E(m.name)}</h1>
+ ${canAdd?`<h2>Neu erfassen</h2><div class="cats">${CATS.map(c=>`<button data-add="${c.k}"><b>+ ${c.n}</b><small>${c.d}</small></button>`).join('')}</div>`
+  :!m.uid?`<p class="warn" style="margin-top:14px">Für ${E(m.name)} ist noch kein Konto verknüpft – erst danach können Einträge gespeichert werden.</p>`:''}
+ <div class="toolbar"><div class="chips" style="margin:0">${[['all','Alle'],...CATS.map(c=>[c.k,c.n])].map(([c,n])=>`<button data-f="${c}" aria-pressed="${S.filt===c}">${n} (${cnt(c)})</button>`).join('')}</div>
+ <input id="q" type="search" placeholder="Kunde / Projekt suchen" value="${E(S.q)}" aria-label="Suchen"></div>
+ ${ents.length?`<div class="panel list" style="padding:0"><table class="stack"><thead><tr><th>Datum</th><th>Kategorie</th><th>Kunde / Projekt</th><th>Umsatz HEROL</th><th>Angerechnet</th><th></th></tr></thead><tbody>
+ ${ents.map(e=>{const r=calc(e,S.R);return `<tr><td>${E(fmtDate(e.datum))}${r.inYear?'':' <span class="tag">nicht '+S.R.year+'</span>'}</td><td>${E(CAT[e.cat]?.n||e.cat)}</td><td style="white-space:normal">${E(e.projekt)}${e.notiz?`<br><small style="color:var(--mute)">${E(e.notiz)}</small>`:''}</td><td>${eur.format(r.herol)}</td><td><b>${eur.format(r.ziel)}</b></td><td><div class="acts">${canAdd?`<button class="link" data-ed="${E(e.id)}">Bearbeiten</button><button class="link" data-cp="${E(e.id)}">Kopieren</button>`:''}</div></td></tr>`}).join('')}
+ </tbody></table></div>`:`<p class="empty">${q||S.filt!=='all'?'Nichts gefunden.':'Noch keine Einträge. Oben eine Kategorie wählen und loslegen.'}</p>`}`;
+}
+const fmtDate=d=>{const s=String(d||'');return /^\d{4}-\d{2}-\d{2}$/.test(s)?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):s};
+
+/* ----- Dialog: Eintrag ----- */
+let cur=null;
+function openEntry(cat,e,copy){
+ const k=S.who,uid=team()[k]?.uid;if(!uid)return;
+ cur={cat,uid,id:copy?null:e?.id||null,orig:e||null};
+ const c=CAT[cat],v=e?{...e}:{datum:today(),lz:1,weg:'direkt',art:'basic'};
+ if(copy)v.datum=today();
+ const fld=f=>{const d=FIELDS[f],l=f==='datum'&&cat==='tipp'?'Rechnungsdatum':f==='wert'&&cat==='tipp'?'Umsatz-Summe':f==='vk'&&cat==='pay'?'Verkaufspreis HEROL (mtl.) / geplanter Wert':d.l;
+  const inp=d.t==='sel'?`<select id="f_${f}" name="${f}">${d.o.map(([a,b])=>`<option value="${a}" ${v[f]===a?'selected':''}>${b}</option>`).join('')}</select>`
+   :`<input id="f_${f}" name="${f}" ${d.t==='date'?'type="date" required':d.t==='num'?'inputmode="decimal" autocomplete="off"':'type="text"'} ${f==='projekt'?'required':''} value="${E(d.t==='num'?fmtIn(v[f]):v[f]??'')}">`;
+  return `<div class="f"><label for="f_${f}">${l}</label>${inp}${f==='ek'&&cat==='liz'?`<small style="color:var(--mute)">Leer lassen = automatisch Listenpreis − ${pct.format(S.R.lizHersteller)} Herstellermarge</small>`:''}</div>`};
+ const fs=c.f,grid=[];
+ for(let i=0;i<fs.length;i++){const f=fs[i];if(['liste','vk','ek'].includes(f)&&fs.includes('liste')){if(f==='liste')grid.push(`<div class="row3">${fld('liste')}${fld('vk')}${fld('ek')}</div>`);continue}
+  if(f==='lz'&&fs.includes('weg')){grid.push(`<div class="row2">${fld('lz')}${fld('weg')}</div>`);continue}if(f==='weg')continue;
+  if(f==='datum'){grid.push(`<div class="row2">${fld('datum')}${fs.includes('art')?'':'<div></div>'}</div>`);continue}
+  grid.push(fld(f))}
+ $('frm').innerHTML=`<h2 style="margin-top:0">${cur.id?'Bearbeiten':'Neu'}: ${c.n}</h2>
+ ${grid.join('')}${fld('notiz')}
+ <div class="calc" id="calc"></div>
+ <p class="warn hide" id="ferr"></p>
+ <div class="acts">${cur.id?'<button type="button" class="dang" id="del" style="margin-right:auto">Löschen</button>':''}<button type="button" id="cancel">Abbrechen</button><button type="submit" class="pri" id="save">Speichern</button></div>`;
+ $('dlg').showModal();upd();
+ setTimeout(()=>($('f_projekt')||$('f_datum')).focus(),30);
+}
+function readForm(){
+ const o={cat:cur.cat};for(const el of $('frm').querySelectorAll('[name]')){const f=el.name,d=FIELDS[f];o[f]=d.t==='num'?(el.value.trim()===''?'':num(el.value)):el.value.trim()}
+ if(o.cat==='liz'&&o.ek===''&&num(o.liste)>0)o.ek=Math.round(num(o.liste)*(1-S.R.lizHersteller)*100)/100,o._ekAuto=true;
+ return o;
+}
+function upd(){const o=readForm(),r=calc(o,S.R);
+ $('calc').innerHTML=`<div><div class="v">${eur.format(r.ziel)}</div><div class="l">zählt für das persönliche Ziel</div></div><div><div class="v">${eur.format(r.herol)}</div><div class="l">zählt für HEROL gesamt (real)</div></div><div class="x">${E(r.x)}${o._ekAuto?' · EK automatisch '+eur2.format(o.ek):''}${o.datum&&!r.inYear?` · Achtung: Datum liegt nicht in ${S.R.year} und zählt nicht mit`:''}</div>`}
+async function saveEntry(){
+ const o=readForm();delete o._ekAuto;
+ const err=t=>{$('ferr').textContent=t;$('ferr').classList.remove('hide')};
+ if(!o.datum)return err('Bitte ein Datum eingeben.');
+ if(!o.projekt)return err('Bitte Kunde / Projekt eingeben.');
+ const now=new Date().toISOString();
+ const body={...o,updatedAt:now,updatedBy:S.me,createdAt:cur.orig&&cur.id?cur.orig.createdAt||now:now,createdBy:cur.orig&&cur.id?cur.orig.createdBy||S.me:S.me};
+ for(const k in body)if(body[k]===undefined)delete body[k];
+ $('save').disabled=true;
+ try{const col=S.db.collection(`entries/${cur.uid}/items`);const ref=cur.id?col.doc(cur.id):col.doc();await ref.set(body);$('dlg').close();toast('Gespeichert')}
+ catch(e){$('save').disabled=false;err(e?.code==='invalid_argument'?'Keine Berechtigung zum Speichern. Bitte den Admin bitten, dich als Mitwirkende/n freizugeben.':'Speichern fehlgeschlagen: '+(e?.message||e))}
+}
+async function delEntry(){
+ const b=$('del');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Wirklich löschen?';return}
+ const {uid,id,orig}=cur;
+ try{await S.db.doc(`entries/${uid}/items/${id}`).delete();$('dlg').close();
+  const back={...orig};delete back.id;
+  toast('Eintrag gelöscht',async()=>{await S.db.doc(`entries/${uid}/items/${id}`).set(back);toast('Wiederhergestellt')})}
+ catch(e){$('ferr').textContent='Löschen fehlgeschlagen.';$('ferr').classList.remove('hide')}
+}
+let tt;function toast(msg,undo){$('tmsg').textContent=msg;$('tbtn').classList.toggle('hide',!undo);S.undo=undo||null;$('toast').classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.add('hide'),undo?8000:2500)}
+
+/* ----- Team & Regeln (Admin) ----- */
+function renderTeam(){
+ const R=S.R;
+ const fx=[
+  ['Lizenzen (SYNQline)',[['lizHersteller','Herstellermarge (für automatischen EK)','EK = Listenpreis × (1 − Wert)'],['lizMehr','Mehrjahresverträge: Anrechnung je Folgejahr','Marge × 12 × (Laufzeit − 1) × Faktor, nur fürs persönliche Ziel']],'lizBasis'],
+  ['Hosting / Druckservice',[['hostMehr','Mehrjahresverträge: Anrechnung je Folgejahr','wie bei Lizenzen']],'hostBasis'],
+  ['ABO',[['aboBasic','Anrechnung Basic','Anteil des Jahreswerts fürs persönliche Ziel'],['aboHoeher','Anrechnung höherwertig','Anteil des Jahreswerts fürs persönliche Ziel']]],
+  ['Support Advance',[['support','Anrechnung','Anteil des Jahreswerts']]],
+  ['Payroll Service',[['payroll','Anrechnung','Anteil des Jahreswerts'],['payrollMehr','Mehrjahresvertrag je Folgejahr','zusätzlich je Folgejahr']]],
+  ['Dienstleistung',[['dl','Anrechnung','Anteil des Angebotswerts']]],
+  ['Tipp-Geberschaft',[['tipp','Anrechnung','Anteil der Umsatz-Summe']]]];
+ const reqs=S.req.filter(r=>!members().some(([,m])=>m.uid===r.id));
+ $('app').innerHTML=`<h1>Team &amp; Regeln</h1>
+ <p class="sub" style="color:var(--mute);margin-top:8px">Nur für Admins sichtbar. Änderungen gelten sofort für alle.</p>
+ ${reqs.length?`<h2>Offene Anfragen</h2><div class="panel">${reqs.map(r=>`<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>${E(S.names[r.id]||'Unbekannt')}</b> möchte als <b>${E(team()[r.kuerzel]?.name||r.kuerzel)} (${E(r.kuerzel)})</b> arbeiten</div><button class="pri" data-ok="${E(r.id)}" data-k="${E(r.kuerzel)}">Freigeben</button><button data-no="${E(r.id)}">Ablehnen</button></div>`).join('')}</div>`:''}
+ <h2>Mitarbeitende</h2>
+ <div class="panel" id="mem">${members().map(([k,m])=>`<div class="mrow" data-row="${E(k)}">
+  <div><label>Kürzel</label><input value="${E(k)}" disabled></div>
+  <div><label for="n_${E(k)}">Name</label><input id="n_${E(k)}" data-mf="name" value="${E(m.name)}"></div>
+  <div><label for="t_${E(k)}">Jahresziel (€)</label><input id="t_${E(k)}" data-mf="target" inputmode="decimal" value="${E(fmtIn(m.target))}"></div>
+  <div><label for="s_${E(k)}">Verknüpftes Konto</label>${m.uid?`<div style="display:flex;gap:6px;align-items:center;min-height:44px"><span>${E(S.names[m.uid]||'verknüpft')}</span><button class="link" data-unlink="${E(k)}">lösen</button></div>`
+   :`<input id="s_${E(k)}" data-search="${E(k)}" placeholder="Name suchen oder ID einfügen" autocomplete="off"><div class="hits hide" id="h_${E(k)}"></div>`}</div>
+  <div><button class="dang" data-rm="${E(k)}" ${entriesOf(k).length?'disabled title="Hat Einträge"':''}>Entfernen</button></div></div>`).join('')}
+  <div class="mrow" style="grid-template-columns:90px minmax(0,1fr) auto"><div><label for="nk">Neues Kürzel</label><input id="nk" maxlength="6" placeholder="z. B. SOL"></div><div><label for="nn">Name</label><input id="nn"></div><button id="addm">Hinzufügen</button></div>
+ </div>
+ <div class="toolbar"><span class="note">Kolleginnen und Kollegen öffnen den Link, wählen „Wer bist du?“ – du gibst sie hier frei. Alternativ hier per Namenssuche verknüpfen.</span><button class="pri" id="savet">Team speichern</button></div>
+ <h2>Jahr &amp; Gesamtziel</h2>
+ <div class="panel row2"><div><label for="r_year">Geschäftsjahr</label><input id="r_year" inputmode="numeric" value="${R.year}"></div><div><label for="r_totalTarget">Umsatzziel Sales gesamt (€)</label><input id="r_totalTarget" inputmode="decimal" value="${fmtIn(R.totalTarget)}"></div></div>
+ <h2>Anrechnungsfaktoren</h2>
+ <p class="note">Faktoren als Dezimalzahl oder Prozent eingeben (0,1 oder 10 %). Voreingestellt sind die Werte aus der Excel.</p>
+ ${fx.map(([t,list,basis])=>`<div class="panel" style="margin-top:12px"><h3>${t}</h3>${list.map(([k,l,h])=>`<div class="fx"><div><b>${l}</b><p>${h}</p></div><input id="r_${k}" inputmode="decimal" value="${pct1.format(R[k])}"></div>`).join('')}
+  ${basis?`<div class="fx"><div><b>Basis fürs persönliche Ziel</b><p>Reale Marge (VK − EK) oder unrabattierte Marge (Listenpreis − EK)</p></div><select id="r_${basis}"><option value="real" ${R[basis]!=='liste'?'selected':''}>reale Marge</option><option value="liste" ${R[basis]==='liste'?'selected':''}>unrabattiert</option></select></div>`:''}</div>`).join('')}
+ <div class="toolbar"><span></span><button class="pri" id="saver">Regeln speichern</button></div>`;
+}
+async function saveRules(){
+ const o={...S.R};
+ o.year=Math.round(num($('r_year').value))||DEF_RULES.year;o.totalTarget=num($('r_totalTarget').value);
+ for(const k of Object.keys(DEF_RULES)){const el=$('r_'+k);if(!el||k==='year'||k==='totalTarget')continue;
+  if(el.tagName==='SELECT')o[k]=el.value;else{const s=el.value.trim();o[k]=s.includes('%')?num(s.replace('%',''))/100:num(s)}}
+ try{await S.db.doc('config/rules').set(o);toast('Regeln gespeichert')}catch(e){toast('Speichern fehlgeschlagen')}
+}
+function collectTeam(){
+ const t=JSON.parse(JSON.stringify(team()));
+ for(const row of document.querySelectorAll('[data-row]')){const k=row.dataset.row;for(const el of row.querySelectorAll('[data-mf]'))t[k][el.dataset.mf]=el.dataset.mf==='target'?num(el.value):el.value.trim()}
+ return t;
+}
+async function saveTeam(t){try{await S.db.doc('config/team').set({members:t});S.team=t;toast('Team gespeichert');render()}catch(e){toast('Speichern fehlgeschlagen')}}
+
+/* ----- Beitritt (noch nicht zugeordnet) ----- */
+function renderJoin(){
+ const mine=S.req.find(r=>r.id===S.me);
+ const free=members().filter(([,m])=>!m.uid);
+ $('app').innerHTML=`<section style="max-width:680px">
+ <h1>Willkommen! Wer bist du?</h1>
+ <p class="sub" style="color:var(--mute);margin:10px 0 20px">Damit deine Zahlen richtig zugeordnet werden, wähle einmalig dein Profil. Die Freigabe erfolgt durch die Vertriebsleitung.</p>
+ ${!S.writable?`<p class="warn">Du hast diesen Link nur mit Leserechten. Bitte um Freigabe als „Mitwirkende/r“.</p>`:''}
+ ${mine?`<p class="note">Anfrage gesendet als <b>${E(team()[mine.kuerzel]?.name||mine.kuerzel)}</b>. Sobald sie freigegeben ist, öffnet sich hier dein Bereich automatisch.</p><p style="margin-top:12px"><button data-unreq="1">Anfrage zurückziehen</button></p>`
+ :free.length?`<div class="cats">${free.map(([k,m])=>`<button data-req="${E(k)}" ${S.writable?'':'disabled'}><b>${E(m.name)}</b><small>Kürzel ${E(k)}</small></button>`).join('')}</div>`
+ :`<p class="note">Alle Profile sind bereits vergeben. Bitte wende dich an die Vertriebsleitung.</p>`}
+ </section>`;
+}
+
+/* ----- Hilfe ----- */
+function renderHelp(){
+ const R=S.R,P=v=>pct.format(v);
+ $('app').innerHTML=`<article class="help" style="max-width:760px">
+ <h1>So wird gerechnet</h1>
+ <p class="sub" style="color:var(--mute);margin:10px 0 18px">Die Logik entspricht der Excel „Umsatzberechnung 2027“. Es gibt immer zwei Werte: <b>Umsatz HEROL</b> (real, für die Gesamt-Zielerreichung von ${eur.format(R.totalTarget)}) und <b>Angerechnet</b> (mit Faktoren, für das persönliche Ziel).</p>
+ <div class="panel" style="padding:0"><table class="stack"><thead><tr><th>Kategorie</th><th>Umsatz HEROL (real)</th><th>Angerechnet fürs persönliche Ziel</th></tr></thead><tbody>
+ <tr><td>Lizenzen</td><td>(VK − EK) × 12</td><td>Marge × 12 + Marge × 12 × (Laufzeit − 1) × ${P(R.lizMehr)}</td></tr>
+ <tr><td>Hosting / Druckservice</td><td>(VK − EK) × 12</td><td>Marge × 12 + Marge × 12 × (Laufzeit − 1) × ${P(R.hostMehr)}</td></tr>
+ <tr><td>ABO</td><td>VK × 12</td><td>Basic: × ${P(R.aboBasic)} · höherwertig: × ${P(R.aboHoeher)}</td></tr>
+ <tr><td>Support Advance</td><td>VK × 12</td><td>× ${P(R.support)}</td></tr>
+ <tr><td>Payroll Service</td><td>VK × 12</td><td>× ${P(R.payroll)} + Folgejahre × ${P(R.payrollMehr)}</td></tr>
+ <tr><td>Dienstleistung</td><td>Angebotswert</td><td>× ${P(R.dl)}</td></tr>
+ <tr><td>Tipp-Geberschaft</td><td>Umsatz-Summe</td><td>× ${P(R.tipp)}</td></tr>
+ </tbody></table></div>
+ <h3>Monat</h3><p>Jeder Eintrag zählt im Monat seines Auftragsdatums (bei Tipp-Geberschaft: Rechnungsdatum). Einträge außerhalb von ${R.year} werden angezeigt, zählen aber nicht.</p>
+ <h3>Zielerreichung im Jahresverlauf</h3><p>Kumuliert erreicht ÷ kumuliert geplant (Ziel ÷ 12 je Monat) – genau wie Zeile 18 der Excel.</p>
+ <h3>Lizenzen: EK automatisch</h3><p>Wird der EK leer gelassen, rechnet das Tool Listenpreis − ${P(R.lizHersteller)} (SYNQline-Marge).</p>
+ <h3>Wer sieht was?</h3><ul>
+ <li><b>Mitarbeitende</b> sehen und bearbeiten nur ihre eigenen Einträge und ihre eigene Zielerreichung.</li>
+ <li><b>Admins</b> (Vertriebsleitung) sehen alle Personen, die Gesamt-Zielerreichung, können für alle erfassen und Ziele, Faktoren und Team pflegen.</li></ul>
+ </article>`;
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('click',async ev=>{
+ const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.closest('#tabs')&&d.v)return setView(d.v);
+ if(d.who){S.who=d.who;if(d.go)return setView(d.go);return render()}
+ if(d.v)return setView(d.v);
+ if(d.f){S.filt=d.f;return render()}
+ if(d.add)return openEntry(d.add);
+ if(d.ed||d.cp){const e=entriesOf(S.who).find(x=>x.id===(d.ed||d.cp));if(e)openEntry(e.cat,e,!!d.cp);return}
+ if(b.id==='cancel')return $('dlg').close();
+ if(b.id==='del')return delEntry();
+ if(b.id==='tbtn'){const u=S.undo;$('toast').classList.add('hide');if(u)try{await u()}catch(e){toast('Wiederherstellen fehlgeschlagen')}return}
+ if(b.id==='saver')return saveRules();
+ if(b.id==='savet')return saveTeam(collectTeam());
+ if(b.id==='xls')return exportXlsx(b);
+ if(b.id==='addm'){const k=$('nk').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''),n=$('nn').value.trim();if(!k||!n)return toast('Kürzel und Name angeben');const t=collectTeam();if(t[k])return toast('Kürzel existiert schon');t[k]={name:n,target:200000,uid:'',order:Object.keys(t).length+1};return saveTeam(t)}
+ if(d.rm){const t=collectTeam();delete t[d.rm];return saveTeam(t)}
+ if(d.unlink){const t=collectTeam();t[d.unlink].uid='';return saveTeam(t)}
+ if(d.link){const t=collectTeam();for(const k in t)if(t[k].uid===d.uid)t[k].uid='';t[d.link].uid=d.uid;S.names[d.uid]=d.nm||S.names[d.uid];return saveTeam(t)}
+ if(d.ok){const t=collectTeam();if(!t[d.k])return;for(const k in t)if(t[k].uid===d.ok)t[k].uid='';t[d.k].uid=d.ok;await saveTeam(t);try{await S.db.doc('requests/'+d.ok).delete()}catch(e){}return}
+ if(d.no){try{await S.db.doc('requests/'+d.no).delete();toast('Anfrage abgelehnt')}catch(e){toast('Fehlgeschlagen')}return}
+ if(d.req){try{await S.db.doc('requests/'+S.me).set({kuerzel:d.req,at:new Date().toISOString()});toast('Anfrage gesendet')}catch(e){S.writable=false;render();toast('Keine Schreibrechte')}return}
+ if(d.unreq){try{await S.db.doc('requests/'+S.me).delete()}catch(e){}return}
+});
+$('frm').addEventListener('input',()=>upd());
+$('frm').addEventListener('submit',ev=>{ev.preventDefault();saveEntry()});
+document.addEventListener('input',ev=>{
+ const t=ev.target;
+ if(t.id==='q'){S.q=t.value;const pos=t.selectionStart;render();const n=$('q');n.focus();n.setSelectionRange(pos,pos)}
+ if(t.dataset.search)search(t);
+});
+let st2;async function search(inp){
+ clearTimeout(st2);st2=setTimeout(async()=>{
+  const k=inp.dataset.search,q=inp.value.trim(),box=$('h_'+k);
+  if(!q){box.classList.add('hide');return}
+  let hits=[];
+  try{if(S.user?.search){const r=await S.user.search(q);hits=(r||[]).map(h=>({id:h.id,name:h.name||h.id}))}}catch(e){}
+  if(q.length>8&&!q.includes(' '))hits.push({id:q,name:'ID '+q});
+  box.innerHTML=hits.length?hits.slice(0,8).map(h=>`<button data-link="${E(k)}" data-uid="${E(h.id)}" data-nm="${E(h.name)}">${E(h.name)}</button>`).join(''):'<p class="note" style="margin:0">Niemand gefunden. Tipp: Person öffnet den Link und fragt dort selbst an.</p>';
+  box.classList.remove('hide');
+ },250);
+}
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==S.view){S.view=h;render()}});
+
+/* ---------- Excel-Export ---------- */
+function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function exportXlsx(btn){
+ btn.disabled=true;btn.textContent='Erstelle Datei …';
+ try{
+  await loadXlsx();const X=window.XLSX,R=S.R,wb=X.utils.book_new();
+  const mat=(ents,key,plan)=>{const {M,tot}=matrix(ents,R,key);const rows=[['Monate',...MON,'Summe']];
+   for(const c of CATS)rows.push([c.n,...M[c.k].map(r2),r2(M[c.k].reduce((a,b)=>a+b,0))]);
+   rows.push(['Umsatz erreicht',...tot.map(r2),r2(tot.reduce((a,b)=>a+b,0))]);rows.push(['Umsatz geplant pro Monat',...tot.map(()=>r2(plan)),r2(plan*12)]);
+   let c=0,p=0;rows.push(['Zielerreichung im Jahresverlauf',...tot.map(v=>{c+=v;p+=plan;return p?Math.round(c/p*1000)/1000:0})]);return rows};
+  const r2=v=>Math.round(v*100)/100;
+  const all=allEntries();
+  const g=X.utils.aoa_to_sheet([['Umsatzaufstellung Sales '+R.year],['Umsatzziel '+R.year,R.totalTarget],['Reale Werte (ohne Anrechnungsfaktoren)'],[],...mat(all,'herol',R.totalTarget/12)]);
+  g['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,g,'Gesamt-Zielerreichung');
+  for(const[k,m]of members()){
+   const e=entriesOf(k),tg=num(m.target);
+   const z=X.utils.aoa_to_sheet([['Umsatzaufstellung Sales '+R.year+' '+k+' ('+m.name+')'],['Umsatzziel '+R.year,tg],['Faktor-Werte zur realen Ziel-Erreichung'],[],...mat(e,'ziel',tg/12)]);
+   z['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,z,('Zielerreichung '+k).slice(0,31));
+   const rows=[['Kategorie','Datum','Kunde / Projekt','Preisliste Hersteller (mtl.)','VK HEROL (mtl.)','EK HEROL (mtl.)','Laufzeit (Jahre)','Vertriebsweg','ABO-Art','Angebots-/Umsatzwert','Umsatz HEROL (real)','Angerechnet (Ziel)','Notiz']];
+   for(const x of e.slice().sort((a,b)=>String(a.datum).localeCompare(String(b.datum)))){const r=calc(x,R);rows.push([CAT[x.cat]?.n||x.cat,fmtDate(x.datum),x.projekt||'',x.liste===''?'':num(x.liste)||'',x.vk===''?'':num(x.vk)||'',x.ek===''?'':num(x.ek)||'',x.lz||'',x.weg||'',x.art?(x.art==='hoeher'?'höherwertig':'Basic'):'',num(x.wert)||'',r2(r.herol),r2(r.ziel),x.notiz||''])}
+   const u=X.utils.aoa_to_sheet(rows);u['!cols']=[{wch:22},{wch:11},{wch:30},...Array(9).fill({wch:14}),{wch:30}];X.utils.book_append_sheet(wb,u,('Umsatz '+k).slice(0,31));
+  }
+  const buf=X.write(wb,{type:'array',bookType:'xlsx'});
+  await S.dl.save({filename:`Umsatzberechnung_${R.year}_Stand_${today()}.xlsx`,data:new Blob([buf])});
+  toast('Excel gespeichert');
+ }catch(e){if(e?.code!=='declined')toast('Export nicht möglich'+(e?.message?': '+e.message:''))}
+ btn.disabled=false;btn.textContent='Als Excel herunterladen';
+}
+
+/* ---------- Daten verbinden ---------- */
+function setSt(t){$('st').textContent=t}
+function subEntries(uid){
+ if(!uid||S.subs[uid])return;
+ S.subs[uid]=S.db.collection(`entries/${uid}/items`).onSnapshot(s=>{S.ent[uid]=s.docs.map(d=>({...d.data(),id:d.id}));if(S.ready)rerender()},e=>{setSt('Einträge nicht lesbar')});
+}
+let rr;function rerender(){if($('dlg').open)return;clearTimeout(rr);rr=setTimeout(()=>{const a=document.activeElement;if(a&&a.id&&a.tagName==='INPUT'&&a.id!=='q'&&S.view==='team')return;render()},60)}
+function syncSubs(){
+ const want=new Set(S.admin?members().map(([,m])=>m.uid).filter(Boolean):[S.me]);
+ for(const u of want)subEntries(u);
+ for(const u of Object.keys(S.subs))if(!want.has(u)){S.subs[u]();delete S.subs[u];delete S.ent[u]}
+ if(S.admin&&S.user?.profiles){const ids=[...members().map(([,m])=>m.uid),...S.req.map(r=>r.id)].filter(Boolean);
+  S.user.profiles(ids).then(p=>{let ch=false;for(const id of ids){const n=p?.[id]?.name||'';if(n&&S.names[id]!==n){S.names[id]=n;ch=true}}if(ch)rerender()}).catch(()=>{})}
+}
+async function init(){
+ const c=window.claude;
+ if(!c?.use){$('who').textContent='';$('app').innerHTML=`<p class="warn" style="margin-top:20px">Dieses Tool läuft in claude.ai. Bitte über den geteilten Link öffnen.</p>`;return}
+ const [db,user,dl]=await Promise.all([c.use('db'),c.use('user'),c.use('downloads').catch(()=>null)]);
+ S.db=db;S.user=user;S.dl=dl;
+ if(!db){$('who').textContent='';$('app').innerHTML=`<p class="warn" style="margin-top:20px">Keine Verbindung zur Datenbank. Bitte anmelden und Seite neu öffnen.</p>`;return}
+ try{S.me=(await user?.id())||'';S.admin=!!(await user?.canEdit());S.owner=!!(await user?.isOwner());const w=await user?.can?.('data.write');if(w===false)S.writable=false;const me=await user?.me?.();if(me?.name)S.names[S.me]=me.name}catch(e){}
+ $('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':'');
+ const timer=setTimeout(()=>setSt('Daten noch nicht erreichbar …'),10000);
+ let gotT=false,gotR=false;const go=()=>{if(gotT&&gotR&&!S.ready){S.ready=true;clearTimeout(timer);setSt('');const h=location.hash.slice(1);if(h)S.view=h;else if(S.admin&&!myKey())S.view='total';syncSubs();render()}};
+ db.doc('config/team').onSnapshot(s=>{const d=s.data();S.team=d?.members&&Object.keys(d.members).length?JSON.parse(JSON.stringify(d.members)):null;if(!s.metadata.fromCache)gotT=true;else if(!gotT&&s.exists)gotT=true;go();if(S.ready){$('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':myKey()?' · '+myKey():'');syncSubs();rerender()}},()=>{gotT=true;go()});
+ db.doc('config/rules').onSnapshot(s=>{const d=s.data();S.R={...DEF_RULES,...(d||{})};if(!s.metadata.fromCache||s.exists)gotR=true;go();if(S.ready)rerender()},()=>{gotR=true;go()});
+ db.collection('requests').onSnapshot(s=>{S.req=s.docs.map(d=>({...d.data(),id:d.id}));if(S.ready){syncSubs();rerender()}},()=>{});
+ setTimeout(()=>{if(!S.ready){gotT=gotR=true;go()}},10000);
+}
+init();
+}
+</script>
+</body>
+</html>
