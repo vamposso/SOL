@@ -205,7 +205,11 @@ const S={db:null,user:null,dl:null,me:'',admin:false,owner:false,R:{...DEF_RULES
 const team=()=>S.team||DEF_TEAM;
 const members=()=>Object.entries(team()).sort((a,b)=>(a[1].order||9)-(b[1].order||9));
 const myKey=()=>{for(const[k,m]of members())if(m.uid&&m.uid===S.me)return k;return ''};
-const entriesOf=k=>{const u=team()[k]?.uid;return u?(S.ent[u]||[]):[]};
+const rawOf=k=>{const u=team()[k]?.uid;return u?(S.ent[u]||[]):[]};
+const entriesOf=k=>rawOf(k).filter(e=>!e.deleted);
+const trashOf=k=>rawOf(k).filter(e=>e.deleted);
+const fmtDT=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleDateString('de-DE')+' '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})};
+const strip=e=>{const c={...e};delete c.id;delete c.hist;return c};
 const allEntries=()=>members().flatMap(([k])=>entriesOf(k).map(e=>({...e,_k:k})));
 
 /* ---------- Oberfläche ---------- */
@@ -312,7 +316,7 @@ function renderTotal(){
  const mx=Math.max(1,...rows.map(r=>r.h));
  $('app').innerHTML=`<section class="lead"><div>
   <h1>Sales hat ${pctH(tg?sum/tg:0)} des Umsatzziels ${R.year} erreicht</h1>
-  <p class="sub">${eur.format(sum)} von ${eur.format(tg)} · reale Werte (ohne Anrechnungsfaktoren) aus allen Einträgen des Teams</p>${outBanner(all)}
+  <p class="sub">${eur.format(sum)} von ${eur.format(tg)} · reale Werte (ohne Anrechnungsfaktoren) aus allen Einträgen des Teams</p>${outBanner(all)}${backupWarn()}
  </div><div class="kpis">
   <div class="kpi"><div class="v">${eur.format(sum)}</div><div class="l">Umsatz/Marge real</div></div>
   <div class="kpi"><div class="v">${eur.format(Math.max(0,tg-sum))}</div><div class="l">fehlen bis ${eur.format(tg)}</div></div>
@@ -347,15 +351,19 @@ function renderList(){
  <input id="q" type="search" placeholder="Kunde / Projekt suchen" value="${E(S.q)}" aria-label="Suchen"></div>
  ${ents.length?`<div class="panel list" style="padding:0"><table class="stack"><thead><tr><th>Gilt für</th><th>Kategorie</th><th>Kunde / Projekt</th><th>Umsatz HEROL</th><th>Angerechnet</th><th></th></tr></thead><tbody>
  ${ents.map(e=>{const r=calc(e,S.R);return `<tr><td><b>${E(perTxt(perOf(e)))}</b>${r.inYear?'':' <span class="tag" style="background:var(--crs);color:var(--cr)">zählt nicht</span>'}<br><small style="color:var(--mute)">Auftrag ${E(fmtDate(e.datum))}</small></td><td>${E(CAT[e.cat]?.n||e.cat)}${e.cat==='liz'?' <span class="tag">'+E(hstOf(e))+'</span>':''}</td><td style="white-space:normal">${E(e.projekt)}${e.notiz?`<br><small style="color:var(--mute)">${E(e.notiz)}</small>`:''}</td><td>${eur.format(r.herol)}</td><td><b>${eur.format(r.ziel)}</b></td><td><div class="acts">${canAdd?`<button class="link" data-ed="${E(e.id)}">Bearbeiten</button><button class="link" data-cp="${E(e.id)}">Kopieren</button>`:''}</div></td></tr>`}).join('')}
- </tbody></table></div>`:`<p class="empty">${q||S.filt!=='all'?'Nichts gefunden.':'Noch keine Einträge. Oben eine Kategorie wählen und loslegen.'}</p>`}`;
+ </tbody></table></div>`:`<p class="empty">${q||S.filt!=='all'?'Nichts gefunden.':'Noch keine Einträge. Oben eine Kategorie wählen und loslegen.'}</p>`}
+ ${trashOf(k).length?`<details style="margin-top:22px"><summary style="cursor:pointer;font-weight:600">Papierkorb (${trashOf(k).length})</summary>
+ <div class="panel" style="padding:0;margin-top:10px"><table class="stack"><thead><tr><th>Gilt für</th><th>Kategorie</th><th>Kunde / Projekt</th><th>Gelöscht am</th><th></th></tr></thead><tbody>
+ ${trashOf(k).map(e=>`<tr><td>${E(perTxt(perOf(e)))}</td><td>${E(CAT[e.cat]?.n||e.cat)}</td><td style="white-space:normal">${E(e.projekt)}</td><td>${E(fmtDT(e.deletedAt))}</td><td><div class="acts">${canAdd?`<button class="link" data-rs="${E(e.id)}">Wiederherstellen</button>`:''}${S.owner?`<button class="link" style="color:var(--cr)" data-purge="${E(e.id)}">Endgültig löschen</button>`:''}</div></td></tr>`).join('')}
+ </tbody></table></div></details>`:''}`;
 }
 const fmtDate=d=>{const s=String(d||'');return /^\d{4}-\d{2}-\d{2}$/.test(s)?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):s};
 
 /* ----- Dialog: Eintrag ----- */
 let cur=null;
-function openEntry(cat,e,copy){
+function openEntry(cat,e,copy,origOv){
  const k=S.who,uid=team()[k]?.uid;if(!uid)return;
- cur={cat,uid,id:copy?null:e?.id||null,orig:e||null};
+ cur={cat,uid,id:copy?null:e?.id||null,orig:origOv||e||null};
  const c=CAT[cat],v=e?{...e}:{datum:today(),monat:perDefault(),lz:1,weg:'direkt',art:'basic'};
  if(copy){v.datum=today();v.monat=perDefault()}
  if(!v.monat)v.monat=perOf(v)||perDefault();
@@ -374,6 +382,7 @@ function openEntry(cat,e,copy){
  $('frm').innerHTML=`<h2 style="margin-top:0">${cur.id?'Bearbeiten':'Neu'}: ${c.n}</h2>
  ${grid.join('')}${fld('notiz')}
  <div class="calc" id="calc"></div>
+ ${cur.id&&cur.orig?.hist?.length?`<details style="margin:0 0 12px"><summary style="cursor:pointer;color:var(--pr)">Frühere Versionen (${cur.orig.hist.length})</summary>${cur.orig.hist.map((h,i)=>`<div class="fx" style="grid-template-columns:minmax(0,1fr) auto"><p>${E(fmtDT(h.updatedAt))} · ${E(perTxt(perOf(h)))} · ${E(h.projekt)} · angerechnet ${eur.format(calc(h,S.R).ziel)}</p><button type="button" class="link" data-hv="${i}">Übernehmen</button></div>`).join('')}<p class="note" style="margin-top:8px">„Übernehmen“ lädt die alte Version ins Formular. Gespeichert wird erst mit „Speichern“.</p></details>`:''}
  <p class="warn hide" id="ferr"></p>
  <div class="acts">${cur.id?'<button type="button" class="dang" id="del" style="margin-right:auto">Löschen</button>':''}<button type="button" id="cancel">Abbrechen</button><button type="submit" class="pri" id="save">Speichern</button></div>`;
  $('dlg').showModal();upd();
@@ -394,20 +403,71 @@ async function saveEntry(){
  if(!o.projekt)return err('Bitte Kunde / Projekt eingeben.');
  const now=new Date().toISOString();
  const body={...o,updatedAt:now,updatedBy:S.me,createdAt:cur.orig&&cur.id?cur.orig.createdAt||now:now,createdBy:cur.orig&&cur.id?cur.orig.createdBy||S.me:S.me};
+ if(cur.id&&cur.orig)body.hist=[strip(cur.orig),...(cur.orig.hist||[])].slice(0,5);
+ delete body.deleted;delete body.deletedAt;delete body.deletedBy;
  for(const k in body)if(body[k]===undefined)delete body[k];
  $('save').disabled=true;
  try{const col=S.db.collection(`entries/${cur.uid}/items`);const ref=cur.id?col.doc(cur.id):col.doc();await ref.set(body);$('dlg').close();toast('Gespeichert')}
  catch(e){$('save').disabled=false;err(e?.code==='invalid_argument'?'Keine Berechtigung zum Speichern. Bitte die Vertriebsleitung um Schreibrechte bitten.':'Speichern fehlgeschlagen: '+(e?.message||e))}
 }
+async function restoreEntry(id){
+ const uid=team()[S.who]?.uid,e=rawOf(S.who).find(x=>x.id===id);if(!uid||!e)return;
+ const b=strip(e);b.hist=e.hist||[];delete b.deleted;delete b.deletedAt;delete b.deletedBy;
+ try{await S.db.doc(`entries/${uid}/items/${id}`).set(b);toast('Wiederhergestellt')}catch(x){toast('Wiederherstellen fehlgeschlagen')}
+}
+async function purgeEntry(btn,id){
+ if(btn.dataset.sure!=='1'){btn.dataset.sure='1';btn.textContent='Wirklich endgültig?';return}
+ const uid=team()[S.who]?.uid;try{await S.db.doc(`entries/${uid}/items/${id}`).delete();toast('Endgültig gelöscht')}catch(x){toast('Löschen fehlgeschlagen')}
+}
 async function delEntry(){
  const b=$('del');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Wirklich löschen?';return}
  const {uid,id,orig}=cur;
- try{await S.db.doc(`entries/${uid}/items/${id}`).delete();$('dlg').close();
-  const back={...orig};delete back.id;
-  toast('Eintrag gelöscht',async()=>{await S.db.doc(`entries/${uid}/items/${id}`).set(back);toast('Wiederhergestellt')})}
+ const back={...orig};delete back.id;
+ try{await S.db.doc(`entries/${uid}/items/${id}`).set({...back,deleted:true,deletedAt:new Date().toISOString(),deletedBy:S.me});$('dlg').close();
+  toast('In den Papierkorb verschoben',async()=>{await S.db.doc(`entries/${uid}/items/${id}`).set(back);toast('Wiederhergestellt')})}
  catch(e){$('ferr').textContent='Löschen fehlgeschlagen.';$('ferr').classList.remove('hide')}
 }
 let tt;function toast(msg,undo){$('tmsg').textContent=msg;$('tbtn').classList.toggle('hide',!undo);S.undo=undo||null;$('toast').classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.add('hide'),undo?8000:2500)}
+
+/* ----- Datensicherung ----- */
+const bkAge=()=>{const t=S.meta?.lastBackup;return t?Math.floor((Date.now()-new Date(t))/864e5):null};
+function backupInfo(){const a=bkAge();return a==null?'<p class="warn" style="margin:0">Es wurde noch kein Backup heruntergeladen.</p>':`<p style="margin:0">Letztes Backup: <b>${E(fmtDT(S.meta.lastBackup))}</b> (${a===0?'heute':'vor '+a+' Tag'+(a===1?'':'en')})</p>`}
+function backupWarn(){if(!S.owner)return '';const a=bkAge();if(a!=null&&a<7)return '';const n=members().reduce((x,[k])=>x+rawOf(k).length,0);if(!n)return '';
+ return `<p class="warn" style="margin-top:12px">${a==null?'Noch kein Backup vorhanden.':'Letztes Backup vor '+a+' Tagen.'} <button class="link" data-v="team" style="color:inherit;text-decoration:underline">Jetzt sichern</button></p>`}
+async function backup(btn){
+ btn.disabled=true;
+ try{
+  const entries={};for(const[,m]of members())if(m.uid)entries[m.uid]=(S.ent[m.uid]||[]).map(e=>({...e}));
+  const n=Object.values(entries).reduce((a,b)=>a+b.length,0);
+  const data={app:'umsatzberechnung',format:1,exportedAt:new Date().toISOString(),rules:S.R,team:team(),entries};
+  await S.dl.save({filename:`Umsatzberechnung_Backup_${today()}.json`,data:JSON.stringify(data,null,1)});
+  await S.db.doc('config/meta').set({...(S.meta||{}),lastBackup:new Date().toISOString(),lastBackupCount:n});
+  toast(`Backup gespeichert (${n} Einträge)`);
+ }catch(e){if(e?.code!=='declined')toast('Backup nicht möglich'+(e?.message?': '+e.message:''))}
+ btn.disabled=false;
+}
+let pending=null;
+async function readBackup(file){
+ try{const d=JSON.parse(await file.text());if(d?.app!=='umsatzberechnung'||typeof d.entries!=='object'||!d.team)throw 0;
+  pending=d;const n=Object.values(d.entries).reduce((a,b)=>a+(Array.isArray(b)?b.length:0),0);
+  $('frm').innerHTML=`<h2 style="margin-top:0">Backup einspielen?</h2>
+  <p>Sicherung vom <b>${E(fmtDT(d.exportedAt))}</b> mit <b>${n}</b> Einträgen, ${Object.keys(d.team).length} Personen und allen Regeln.</p>
+  <p class="note">Einträge aus der Datei werden in ihrem gespeicherten Stand wiederhergestellt (auch wenn sie inzwischen geändert oder gelöscht wurden). Einträge, die neuer sind als das Backup, bleiben erhalten. Team und Regeln werden auf den Stand der Datei gesetzt.</p>
+  <p class="warn hide" id="ferr"></p><p id="rprog" class="note hide"></p>
+  <div class="acts"><button type="button" id="cancel">Abbrechen</button><button type="button" class="pri" id="rgo">Jetzt einspielen</button></div>`;
+  $('dlg').showModal();
+ }catch(e){toast('Diese Datei ist kein gültiges Backup des Tools.')}
+}
+async function runRestore(){
+ const d=pending;if(!d)return;$('rgo').disabled=true;$('cancel').disabled=true;const pr=$('rprog');pr.classList.remove('hide');
+ let ok=0,fail=0;const list=[];for(const[uid,arr]of Object.entries(d.entries))if(Array.isArray(arr))for(const e of arr)if(e&&e.id)list.push([uid,e]);
+ try{
+  if(d.rules)await S.db.doc('config/rules').set({...DEF_RULES,...d.rules});
+  await S.db.doc('config/team').set({members:d.team});
+  for(const[uid,e]of list){const b={...e};delete b.id;try{await S.db.doc(`entries/${uid}/items/${e.id}`).set(b);ok++}catch(x){fail++}pr.textContent=`${ok+fail} von ${list.length} Einträgen …`}
+  $('dlg').close();toast(fail?`${ok} wiederhergestellt, ${fail} fehlgeschlagen`:`${ok} Einträge wiederhergestellt`);pending=null;
+ }catch(x){$('ferr').textContent='Einspielen fehlgeschlagen: '+(x?.message||x);$('ferr').classList.remove('hide');$('cancel').disabled=false}
+}
 
 /* ----- Team & Regeln (Admin) ----- */
 function vendorEditor(){
@@ -441,6 +501,10 @@ function renderTeam(){
   <div class="mrow" style="grid-template-columns:90px minmax(0,1fr) auto"><div><label for="nk">Neues Kürzel</label><input id="nk" maxlength="6" placeholder="z. B. SOL"></div><div><label for="nn">Name</label><input id="nn"></div><button id="addm">Hinzufügen</button></div>
  </div>
  <div class="toolbar"><span class="note">Kolleginnen und Kollegen öffnen den Link, wählen „Wer bist du?“ – du gibst sie hier frei. Alternativ hier per Namenssuche verknüpfen.</span><button class="pri" id="savet">Team speichern</button></div>
+ <h2>Datensicherung</h2>
+ <div class="panel">${backupInfo()}
+ <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px"><button class="pri ${S.dl?'':'hide'}" id="bk">Backup herunterladen</button><button class="${S.dl?'':'hide'}" id="xls">Excel herunterladen</button><button id="rbk">Backup einspielen …</button><input type="file" id="rfile" accept=".json,application/json" class="hide"></div>
+ <p class="note" style="margin-top:12px">Das Backup ist eine .json-Datei mit allen Einträgen (inkl. Papierkorb und Versionen), dem Team und allen Regeln. Am besten im Firmen-Laufwerk ablegen. Beim Einspielen werden die Einträge aus der Datei wiederhergestellt; Einträge, die es nur im Tool gibt, bleiben erhalten.</p></div>
  <h2>Jahr &amp; Gesamtziel</h2>
  <div class="panel row2"><div><label for="r_year">Geschäftsjahr</label><input id="r_year" inputmode="numeric" value="${R.year}"></div><div><label for="r_totalTarget">Umsatzziel Sales gesamt (€)</label><input id="r_totalTarget" inputmode="decimal" value="${fmtIn(R.totalTarget)}"></div></div>
  <h2>Anrechnungsfaktoren</h2>
@@ -521,6 +585,12 @@ document.addEventListener('click',async ev=>{
  if(d.rmv){b.closest('[data-vrow]').remove();return}
  if(b.id==='savet')return saveTeam(collectTeam());
  if(b.id==='xls')return exportXlsx(b);
+ if(b.id==='bk')return backup(b);
+ if(b.id==='rbk')return $('rfile').click();
+ if(b.id==='rgo')return runRestore();
+ if(d.rs)return restoreEntry(d.rs);
+ if(d.purge)return purgeEntry(b,d.purge);
+ if(d.hv!=null&&cur?.orig?.hist){const h=cur.orig.hist[+d.hv];if(h){const o=cur.orig;$('dlg').close();openEntry(cur.cat,{...h,id:o.id},false,o);toast('Alte Version geladen – mit „Speichern“ übernehmen')}return}
  if(b.id==='addm'){const k=$('nk').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''),n=$('nn').value.trim();if(!k||!n)return toast('Kürzel und Name angeben');const t=collectTeam();if(t[k])return toast('Kürzel existiert schon');t[k]={name:n,target:200000,uid:'',order:Object.keys(t).length+1};return saveTeam(t)}
  if(d.rm){const t=collectTeam();delete t[d.rm];return saveTeam(t)}
  if(d.unlink){const t=collectTeam();t[d.unlink].uid='';return saveTeam(t)}
@@ -533,6 +603,7 @@ document.addEventListener('click',async ev=>{
 $('frm').addEventListener('input',()=>upd());
 $('dlg').addEventListener('close',()=>{if(S.ready)render()});
 $('frm').addEventListener('submit',ev=>{ev.preventDefault();saveEntry()});
+document.addEventListener('change',ev=>{if(ev.target.id==='rfile'&&ev.target.files[0]){readBackup(ev.target.files[0]);ev.target.value=''}});
 document.addEventListener('input',ev=>{
  const t=ev.target;
  if(t.id==='q'){S.q=t.value;const pos=t.selectionStart;render();const n=$('q');n.focus();n.setSelectionRange(pos,pos)}
@@ -606,6 +677,7 @@ async function init(){
  let gotT=false,gotR=false;const go=()=>{if(gotT&&gotR&&!S.ready){S.ready=true;clearTimeout(timer);setSt('');const h=location.hash.slice(1);if(h)S.view=h;else if(S.admin&&!myKey())S.view='total';syncSubs();render()}};
  db.doc('config/team').onSnapshot(s=>{const d=s.data();S.team=d?.members&&Object.keys(d.members).length?JSON.parse(JSON.stringify(d.members)):null;if(!s.metadata.fromCache)gotT=true;else if(!gotT&&s.exists)gotT=true;go();if(S.ready){$('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':myKey()?' · '+myKey():'');syncSubs();rerender()}},()=>{gotT=true;go()});
  db.doc('config/rules').onSnapshot(s=>{const d=s.data();S.R={...DEF_RULES,...(d||{})};if(!s.metadata.fromCache||s.exists)gotR=true;go();if(S.ready)rerender()},()=>{gotR=true;go()});
+ db.doc('config/meta').onSnapshot(s=>{S.meta=s.data()||null;if(S.ready)rerender()},()=>{});
  db.collection('requests').onSnapshot(s=>{S.req=s.docs.map(d=>({...d.data(),id:d.id}));if(S.ready){syncSubs();rerender()}},()=>{});
  setTimeout(()=>{if(!S.ready){gotT=gotR=true;go()}},10000);
 }
