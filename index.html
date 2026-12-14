@@ -200,7 +200,7 @@ function matrix(entries,R,key){
 }
 
 /* ---------- Zustand ---------- */
-const S={db:null,user:null,dl:null,me:'',admin:false,owner:false,R:{...DEF_RULES},team:null,teamLoaded:false,
+const S={admins:[],canEdit:false,db:null,user:null,dl:null,me:'',admin:false,owner:false,R:{...DEF_RULES},team:null,teamLoaded:false,
  ent:{},req:[],view:'dash',who:'',filt:'all',q:'',names:{},subs:{},ready:false,undo:null,writable:true};
 const team=()=>S.team||DEF_TEAM;
 const members=()=>Object.entries(team()).sort((a,b)=>(a[1].order||9)-(b[1].order||9));
@@ -439,7 +439,7 @@ async function backup(btn){
  try{
   const entries={};for(const[,m]of members())if(m.uid)entries[m.uid]=(S.ent[m.uid]||[]).map(e=>({...e}));
   const n=Object.values(entries).reduce((a,b)=>a+b.length,0);
-  const data={app:'umsatzberechnung',format:1,exportedAt:new Date().toISOString(),rules:S.R,team:team(),entries};
+  const data={app:'umsatzberechnung',format:1,exportedAt:new Date().toISOString(),rules:S.R,team:team(),admins:S.admins,entries};
   await S.dl.save({filename:`Umsatzberechnung_Backup_${today()}.json`,data:JSON.stringify(data,null,1)});
   await S.db.doc('config/meta').set({...(S.meta||{}),lastBackup:new Date().toISOString(),lastBackupCount:n});
   toast(`Backup gespeichert (${n} Einträge)`);
@@ -463,10 +463,22 @@ async function runRestore(){
  let ok=0,fail=0;const list=[];for(const[uid,arr]of Object.entries(d.entries))if(Array.isArray(arr))for(const e of arr)if(e&&e.id)list.push([uid,e]);
  try{
   if(d.rules)await S.db.doc('config/rules').set({...DEF_RULES,...d.rules});
-  await S.db.doc('config/team').set({members:d.team});
+  await S.db.doc('config/team').set({members:d.team,admins:Array.isArray(d.admins)?d.admins:S.admins});
   for(const[uid,e]of list){const b={...e};delete b.id;try{await S.db.doc(`entries/${uid}/items/${e.id}`).set(b);ok++}catch(x){fail++}pr.textContent=`${ok+fail} von ${list.length} Einträgen …`}
   $('dlg').close();toast(fail?`${ok} wiederhergestellt, ${fail} fehlgeschlagen`:`${ok} Einträge wiederhergestellt`);pending=null;
  }catch(x){$('ferr').textContent='Einspielen fehlgeschlagen: '+(x?.message||x);$('ferr').classList.remove('hide');$('cancel').disabled=false}
+}
+
+/* ----- Admins ----- */
+function adminSection(areqs){
+ const nm=u=>S.names[u]||members().find(([,m])=>m.uid===u)?.[1].name||'Konto '+u.slice(-6);
+ return `<h2>Admins</h2><div class="panel">
+ ${areqs.map(r=>`<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>${E(nm(r.id))}</b> möchte Admin werden</div><button class="pri" data-aok="${E(r.id)}">Als Admin freigeben</button><button data-no="${E(r.id)}">Ablehnen</button></div>`).join('')}
+ <div class="fx" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${S.owner?E(nm(S.me)):'Eigentümer des Tools'}</b>${S.owner?' (du)':''}<p>Eigentümer des Tools – immer Admin</p></div><span class="tag">Eigentümer</span></div>
+ ${S.admins.map(u=>`<div class="fx" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${E(nm(u))}</b>${u===S.me?' (du)':''}<p>Admin</p></div>${S.owner?`<button class="link" style="color:var(--cr)" data-arm="${E(u)}">Admin-Recht entziehen</button>`:'<span class="tag">Admin</span>'}</div>`).join('')}
+ ${S.owner?`<div style="margin-top:12px"><label for="s__admin">Weiteren Admin hinzufügen</label><input id="s__admin" data-search="_admin" placeholder="Name suchen oder Konto-ID einfügen" autocomplete="off"><div class="hits hide" id="h__admin"></div></div>
+ <p class="note" style="margin-top:12px">Ein Admin braucht beim Teilen die Stufe <b>„Bearbeiten“</b> und muss hier eingetragen sein. Am einfachsten: Person öffnet den Link und klickt „Ich bin Admin“ – du gibst hier frei. Nur du als Eigentümer kannst Admins hinzufügen oder entfernen.</p>`:''}
+ </div>`;
 }
 
 /* ----- Team & Regeln (Admin) ----- */
@@ -486,10 +498,12 @@ function renderTeam(){
   ['Payroll Service',[['payroll','Anrechnung','Anteil des Jahreswerts'],['payrollMehr','Mehrjahresvertrag je Folgejahr','zusätzlich je Folgejahr']]],
   ['Dienstleistung',[['dl','Anrechnung','Anteil des Angebotswerts']]],
   ['Tipp-Geberschaft',[['tipp','Anrechnung','Anteil der Umsatz-Summe']]]];
- const reqs=S.req.filter(r=>!members().some(([,m])=>m.uid===r.id));
+ const reqs=S.req.filter(r=>r.kuerzel!=='_admin'&&!members().some(([,m])=>m.uid===r.id));
+ const areqs=S.owner?S.req.filter(r=>r.kuerzel==='_admin'&&!S.admins.includes(r.id)):[];
  $('app').innerHTML=`<h1>Team &amp; Regeln</h1>
- <p class="sub" style="color:var(--mute);margin-top:8px">Nur für dich als Eigentümer des Tools sichtbar. Änderungen gelten sofort für alle.</p>
+ <p class="sub" style="color:var(--mute);margin-top:8px">Nur für Admins sichtbar. Änderungen gelten sofort für alle.</p>
  ${reqs.length?`<h2>Offene Anfragen</h2><div class="panel">${reqs.map(r=>`<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>${E(S.names[r.id]||'Unbekannt')}</b> möchte als <b>${E(team()[r.kuerzel]?.name||r.kuerzel)} (${E(r.kuerzel)})</b> arbeiten</div><button class="pri" data-ok="${E(r.id)}" data-k="${E(r.kuerzel)}">Freigeben</button><button data-no="${E(r.id)}">Ablehnen</button></div>`).join('')}</div>`:''}
+ ${adminSection(areqs)}
  <h2>Mitarbeitende</h2>
  <div class="panel" id="mem">${members().map(([k,m])=>`<div class="mrow" data-row="${E(k)}">
   <div><label>Kürzel</label><input value="${E(k)}" disabled></div>
@@ -528,7 +542,8 @@ function collectTeam(){
  for(const row of document.querySelectorAll('[data-row]')){const k=row.dataset.row;for(const el of row.querySelectorAll('[data-mf]'))t[k][el.dataset.mf]=el.dataset.mf==='target'?num(el.value):el.value.trim()}
  return t;
 }
-async function saveTeam(t){try{await S.db.doc('config/team').set({members:t});S.team=t;toast('Team gespeichert');render()}catch(e){toast('Speichern fehlgeschlagen')}}
+async function saveAdmins(a){try{await S.db.doc('config/team').set({members:team(),admins:a});S.admins=a;toast('Admins gespeichert');render()}catch(e){toast('Speichern fehlgeschlagen')}}
+async function saveTeam(t){try{await S.db.doc('config/team').set({members:t,admins:S.admins});S.team=t;toast('Team gespeichert');render()}catch(e){toast('Speichern fehlgeschlagen')}}
 
 /* ----- Beitritt (noch nicht zugeordnet) ----- */
 function renderJoin(){
@@ -538,9 +553,11 @@ function renderJoin(){
  <h1>Willkommen! Wer bist du?</h1>
  <p class="sub" style="color:var(--mute);margin:10px 0 20px">Damit deine Zahlen richtig zugeordnet werden, wähle einmalig dein Profil. Die Freigabe erfolgt durch die Vertriebsleitung.</p>
  ${!S.writable?`<p class="warn">Du hast diesen Link nur mit Leserechten. Bitte die Vertriebsleitung, dir Schreibrechte zu geben.</p>`:''}
- ${mine?`<p class="note">Anfrage gesendet als <b>${E(team()[mine.kuerzel]?.name||mine.kuerzel)}</b>. Sobald sie freigegeben ist, öffnet sich hier dein Bereich automatisch.</p><p style="margin-top:12px"><button data-unreq="1">Anfrage zurückziehen</button></p>`
+ ${mine?`<p class="note">Anfrage gesendet als <b>${mine.kuerzel==='_admin'?'Admin':E(team()[mine.kuerzel]?.name||mine.kuerzel)}</b>. Sobald sie freigegeben ist, öffnet sich hier dein Bereich automatisch.</p><p style="margin-top:12px"><button data-unreq="1">Anfrage zurückziehen</button></p>`
  :free.length?`<div class="cats">${free.map(([k,m])=>`<button data-req="${E(k)}" ${S.writable?'':'disabled'}><b>${E(m.name)}</b><small>Kürzel ${E(k)}</small></button>`).join('')}</div>`
  :`<p class="note">Alle Profile sind bereits vergeben. Bitte wende dich an die Vertriebsleitung.</p>`}
+ ${S.canEdit&&!mine?`<h2>Du bist Admin?</h2><p class="sub" style="color:var(--mute)">Die Vertriebsleitung muss dich einmalig als Admin freigeben.</p><button data-req="_admin">Ich bin Admin – Freigabe anfragen</button>`:''}
+ <p class="note" style="margin-top:22px">Deine Konto-ID: <code>${E(S.me)}</code> <button class="link" id="cpid">Kopieren</button></p>
  </section>`;
 }
 
@@ -564,7 +581,7 @@ function renderHelp(){
  <h3>Lizenzen: EK automatisch</h3><p>Wird der EK leer gelassen, rechnet das Tool Listenpreis minus Herstellermarge: ${vendors().map(v=>E(v.n)+' '+P(v.m)).join(', ')}. Die Liste pflegt der Admin unter „Team &amp; Regeln“.</p>
  <h3>Wer sieht was?</h3><ul>
  <li><b>Mitarbeitende</b> sehen und bearbeiten nur ihre eigenen Einträge und ihre eigene Zielerreichung.</li>
- <li><b>Admin</b> ist nur der Eigentümer des Tools (Vertriebsleitung). Er sieht alle Personen, die Gesamt-Zielerreichung, kann für alle erfassen und Ziele, Faktoren und Team pflegen.</li></ul>
+ <li><b>Admins</b> sind der Eigentümer des Tools und die von ihm eingetragenen weiteren Admins (mit Freigabe „Bearbeiten“). Sie sehen alle Personen, die Gesamt-Zielerreichung, können für alle erfassen und Ziele, Faktoren und Team pflegen. Admins hinzufügen oder entfernen kann nur der Eigentümer.</li></ul>
  </article>`;
 }
 
@@ -595,6 +612,9 @@ document.addEventListener('click',async ev=>{
  if(d.rm){const t=collectTeam();delete t[d.rm];return saveTeam(t)}
  if(d.unlink){const t=collectTeam();t[d.unlink].uid='';return saveTeam(t)}
  if(d.link){const t=collectTeam();for(const k in t)if(t[k].uid===d.uid)t[k].uid='';t[d.link].uid=d.uid;S.names[d.uid]=d.nm||S.names[d.uid];return saveTeam(t)}
+ if(d.aok||d.aadd){if(!S.owner)return;const u=d.aok||d.aadd;if(d.nm)S.names[u]=d.nm;if(!S.admins.includes(u))await saveAdmins([...S.admins,u]);if(d.aok)try{await S.db.doc('requests/'+u).delete()}catch(e){}return}
+ if(d.arm){if(!S.owner)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Wirklich entziehen?';return}return saveAdmins(S.admins.filter(x=>x!==d.arm))}
+ if(b.id==='cpid'){try{await navigator.clipboard.writeText(S.me);toast('Konto-ID kopiert')}catch(e){toast('Kopieren nicht möglich')}return}
  if(d.ok){const t=collectTeam();if(!t[d.k])return;for(const k in t)if(t[k].uid===d.ok)t[k].uid='';t[d.k].uid=d.ok;await saveTeam(t);try{await S.db.doc('requests/'+d.ok).delete()}catch(e){}return}
  if(d.no){try{await S.db.doc('requests/'+d.no).delete();toast('Anfrage abgelehnt')}catch(e){toast('Fehlgeschlagen')}return}
  if(d.req){try{await S.db.doc('requests/'+S.me).set({kuerzel:d.req,at:new Date().toISOString()});toast('Anfrage gesendet')}catch(e){S.writable=false;render();toast('Keine Schreibrechte')}return}
@@ -616,7 +636,7 @@ let st2;async function search(inp){
   let hits=[];
   try{if(S.user?.search){const r=await S.user.search(q);hits=(r||[]).map(h=>({id:h.id,name:h.name||h.id}))}}catch(e){}
   if(q.length>8&&!q.includes(' '))hits.push({id:q,name:'ID '+q});
-  box.innerHTML=hits.length?hits.slice(0,8).map(h=>`<button data-link="${E(k)}" data-uid="${E(h.id)}" data-nm="${E(h.name)}">${E(h.name)}</button>`).join(''):'<p class="note" style="margin:0">Niemand gefunden. Tipp: Person öffnet den Link und fragt dort selbst an.</p>';
+  box.innerHTML=hits.length?hits.slice(0,8).map(h=>k==='_admin'?`<button data-aadd="${E(h.id)}" data-nm="${E(h.name)}">${E(h.name)}</button>`:`<button data-link="${E(k)}" data-uid="${E(h.id)}" data-nm="${E(h.name)}">${E(h.name)}</button>`).join(''):'<p class="note" style="margin:0">Niemand gefunden. Tipp: Person öffnet den Link und fragt dort selbst an.</p>';
   box.classList.remove('hide');
  },250);
 }
@@ -652,6 +672,7 @@ async function exportXlsx(btn){
 }
 
 /* ---------- Daten verbinden ---------- */
+let reqUnsub=null;function subReq(){if(!S.db)return;if(reqUnsub)reqUnsub();reqUnsub=S.db.collection('requests').onSnapshot(s=>{S.req=s.docs.map(d=>({...d.data(),id:d.id}));if(S.ready){syncSubs();rerender()}},()=>{})}
 function setSt(t){$('st').textContent=t}
 function subEntries(uid){
  if(!uid||S.subs[uid])return;
@@ -671,14 +692,14 @@ async function init(){
  const [db,user,dl]=await Promise.all([c.use('db'),c.use('user'),c.use('downloads').catch(()=>null)]);
  S.db=db;S.user=user;S.dl=dl;
  if(!db){$('who').textContent='';$('app').innerHTML=`<p class="warn" style="margin-top:20px">Keine Verbindung zur Datenbank. Bitte anmelden und Seite neu öffnen.</p>`;return}
- try{S.me=(await user?.id())||'';S.owner=!!(await user?.isOwner());S.admin=S.owner;const w=await user?.can?.('data.write');if(w===false)S.writable=false;const me=await user?.me?.();if(me?.name)S.names[S.me]=me.name}catch(e){}
+ try{S.me=(await user?.id())||'';S.owner=!!(await user?.isOwner());S.canEdit=!!(await user?.canEdit());S.admin=S.owner;const w=await user?.can?.('data.write');if(w===false)S.writable=false;const me=await user?.me?.();if(me?.name)S.names[S.me]=me.name}catch(e){}
  $('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':'');
  const timer=setTimeout(()=>setSt('Daten noch nicht erreichbar …'),10000);
  let gotT=false,gotR=false;const go=()=>{if(gotT&&gotR&&!S.ready){S.ready=true;clearTimeout(timer);setSt('');const h=location.hash.slice(1);if(h)S.view=h;else if(S.admin&&!myKey())S.view='total';syncSubs();render()}};
- db.doc('config/team').onSnapshot(s=>{const d=s.data();S.team=d?.members&&Object.keys(d.members).length?JSON.parse(JSON.stringify(d.members)):null;if(!s.metadata.fromCache)gotT=true;else if(!gotT&&s.exists)gotT=true;go();if(S.ready){$('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':myKey()?' · '+myKey():'');syncSubs();rerender()}},()=>{gotT=true;go()});
+ db.doc('config/team').onSnapshot(s=>{const d=s.data();S.admins=Array.isArray(d?.admins)?d.admins.filter(x=>typeof x==='string'):[];const was=S.admin;S.admin=S.owner||(S.canEdit&&S.admins.includes(S.me));if(was!==S.admin)subReq();S.team=d?.members&&Object.keys(d.members).length?JSON.parse(JSON.stringify(d.members)):null;if(!s.metadata.fromCache)gotT=true;else if(!gotT&&s.exists)gotT=true;go();if(S.ready){$('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':myKey()?' · '+myKey():'');syncSubs();rerender()}},()=>{gotT=true;go()});
  db.doc('config/rules').onSnapshot(s=>{const d=s.data();S.R={...DEF_RULES,...(d||{})};if(!s.metadata.fromCache||s.exists)gotR=true;go();if(S.ready)rerender()},()=>{gotR=true;go()});
  db.doc('config/meta').onSnapshot(s=>{S.meta=s.data()||null;if(S.ready)rerender()},()=>{});
- db.collection('requests').onSnapshot(s=>{S.req=s.docs.map(d=>({...d.data(),id:d.id}));if(S.ready){syncSubs();rerender()}},()=>{});
+ subReq();
  setTimeout(()=>{if(!S.ready){gotT=gotR=true;go()}},10000);
 }
 init();
