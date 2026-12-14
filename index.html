@@ -441,7 +441,7 @@ async function backup(btn){
   const n=Object.values(entries).reduce((a,b)=>a+b.length,0);
   const data={app:'umsatzberechnung',format:1,exportedAt:new Date().toISOString(),rules:S.R,team:team(),admins:S.admins,entries};
   await S.dl.save({filename:`Umsatzberechnung_Backup_${today()}.json`,data:JSON.stringify(data,null,1)});
-  await S.db.doc('config/meta').set({...(S.meta||{}),lastBackup:new Date().toISOString(),lastBackupCount:n});
+  await S.db.doc('meta/backup').set({lastBackup:new Date().toISOString(),lastBackupCount:n,by:S.me});
   toast(`Backup gespeichert (${n} Einträge)`);
  }catch(e){if(e?.code!=='declined')toast('Backup nicht möglich'+(e?.message?': '+e.message:''))}
  btn.disabled=false;
@@ -462,8 +462,9 @@ async function runRestore(){
  const d=pending;if(!d)return;$('rgo').disabled=true;$('cancel').disabled=true;const pr=$('rprog');pr.classList.remove('hide');
  let ok=0,fail=0;const list=[];for(const[uid,arr]of Object.entries(d.entries))if(Array.isArray(arr))for(const e of arr)if(e&&e.id)list.push([uid,e]);
  try{
-  if(d.rules)await S.db.doc('config/rules').set({...DEF_RULES,...d.rules});
-  await S.db.doc('config/team').set({members:d.team,admins:Array.isArray(d.admins)?d.admins:S.admins});
+  if(d.rules){const r={...DEF_RULES,...d.rules};delete r.updatedAt;delete r.updatedBy;await writeCfg('rules',r)}
+  await writeCfg('team',{members:d.team});
+  if(S.owner&&Array.isArray(d.admins))await S.db.doc('config/admins').set({list:d.admins});
   for(const[uid,e]of list){const b={...e};delete b.id;try{await S.db.doc(`entries/${uid}/items/${e.id}`).set(b);ok++}catch(x){fail++}pr.textContent=`${ok+fail} von ${list.length} Einträgen …`}
   $('dlg').close();toast(fail?`${ok} wiederhergestellt, ${fail} fehlgeschlagen`:`${ok} Einträge wiederhergestellt`);pending=null;
  }catch(x){$('ferr').textContent='Einspielen fehlgeschlagen: '+(x?.message||x);$('ferr').classList.remove('hide');$('cancel').disabled=false}
@@ -504,7 +505,7 @@ function renderTeam(){
  <p class="sub" style="color:var(--mute);margin-top:8px">Nur für Admins sichtbar. Änderungen gelten sofort für alle.</p>
  ${reqs.length?`<h2>Offene Anfragen</h2><div class="panel">${reqs.map(r=>`<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>${E(S.names[r.id]||'Unbekannt')}</b> möchte als <b>${E(team()[r.kuerzel]?.name||r.kuerzel)} (${E(r.kuerzel)})</b> arbeiten</div><button class="pri" data-ok="${E(r.id)}" data-k="${E(r.kuerzel)}">Freigeben</button><button data-no="${E(r.id)}">Ablehnen</button></div>`).join('')}</div>`:''}
  ${adminSection(areqs)}
- <h2>Mitarbeitende</h2>
+ <h2>Mitarbeitende</h2><p class="note" style="margin:-4px 0 10px">Team ${E(srcTxt(S.teamSrc))}</p>
  <div class="panel" id="mem">${members().map(([k,m])=>`<div class="mrow" data-row="${E(k)}">
   <div><label>Kürzel</label><input value="${E(k)}" disabled></div>
   <div><label for="n_${E(k)}">Name</label><input id="n_${E(k)}" data-mf="name" value="${E(m.name)}"></div>
@@ -521,7 +522,7 @@ function renderTeam(){
  <p class="note" style="margin-top:12px">Das Backup ist eine .json-Datei mit allen Einträgen (inkl. Papierkorb und Versionen), dem Team und allen Regeln. Am besten im Firmen-Laufwerk ablegen. Beim Einspielen werden die Einträge aus der Datei wiederhergestellt; Einträge, die es nur im Tool gibt, bleiben erhalten.</p></div>
  <h2>Jahr &amp; Gesamtziel</h2>
  <div class="panel row2"><div><label for="r_year">Geschäftsjahr</label><input id="r_year" inputmode="numeric" value="${R.year}"></div><div><label for="r_totalTarget">Umsatzziel Sales gesamt (€)</label><input id="r_totalTarget" inputmode="decimal" value="${fmtIn(R.totalTarget)}"></div></div>
- <h2>Anrechnungsfaktoren</h2>
+ <h2>Anrechnungsfaktoren</h2><p class="note" style="margin:-4px 0 10px">Regeln ${E(srcTxt(S.rulesSrc))}</p>
  <p class="note">Faktoren als Dezimalzahl oder Prozent eingeben (0,1 oder 10 %). Voreingestellt sind die Werte aus der Excel.</p>
  ${fx.map(([t,list,basis])=>`<div class="panel" style="margin-top:12px"><h3>${t}</h3>${t==='Lizenzen'?vendorEditor():''}${list.map(([k,l,h])=>`<div class="fx"><div><b>${l}</b><p>${h}</p></div><input id="r_${k}" inputmode="decimal" value="${pct1.format(R[k])}"></div>`).join('')}
   ${basis?`<div class="fx"><div><b>Basis fürs persönliche Ziel</b><p>Reale Marge (VK − EK) oder unrabattierte Marge (Listenpreis − EK)</p></div><select id="r_${basis}"><option value="real" ${R[basis]!=='liste'?'selected':''}>reale Marge</option><option value="liste" ${R[basis]==='liste'?'selected':''}>unrabattiert</option></select></div>`:''}</div>`).join('')}
@@ -535,15 +536,16 @@ async function saveRules(){
  if(vs.length)o.vendors=vs;
  for(const k of Object.keys(DEF_RULES)){const el=$('r_'+k);if(!el||k==='year'||k==='totalTarget')continue;
   if(el.tagName==='SELECT')o[k]=el.value;else{const s=el.value.trim();o[k]=s.includes('%')?num(s.replace('%',''))/100:num(s)}}
- try{await S.db.doc('config/rules').set(o);toast('Regeln gespeichert')}catch(e){toast('Speichern fehlgeschlagen')}
+ delete o.updatedAt;delete o.updatedBy;
+ try{await writeCfg('rules',o);toast('Regeln gespeichert')}catch(e){toast('Speichern fehlgeschlagen')}
 }
 function collectTeam(){
  const t=JSON.parse(JSON.stringify(team()));
  for(const row of document.querySelectorAll('[data-row]')){const k=row.dataset.row;for(const el of row.querySelectorAll('[data-mf]'))t[k][el.dataset.mf]=el.dataset.mf==='target'?num(el.value):el.value.trim()}
  return t;
 }
-async function saveAdmins(a){try{await S.db.doc('config/team').set({members:team(),admins:a});S.admins=a;toast('Admins gespeichert');render()}catch(e){toast('Speichern fehlgeschlagen')}}
-async function saveTeam(t){try{await S.db.doc('config/team').set({members:t,admins:S.admins});S.team=t;toast('Team gespeichert');render()}catch(e){toast('Speichern fehlgeschlagen')}}
+async function saveAdmins(a){if(!S.owner)return;try{await S.db.doc('config/admins').set({list:a});C.admins={list:a};compute();toast('Admins gespeichert');render()}catch(e){toast('Speichern fehlgeschlagen')}}
+async function saveTeam(t){try{await writeCfg('team',{members:t});S.team=t;toast('Team gespeichert');render()}catch(e){toast('Speichern fehlgeschlagen')}}
 
 /* ----- Beitritt (noch nicht zugeordnet) ----- */
 function renderJoin(){
@@ -671,6 +673,29 @@ async function exportXlsx(btn){
  btn.disabled=false;btn.textContent='Als Excel herunterladen';
 }
 
+/* ---------- Konfiguration: Eigentümer + eingetragene Admins ---------- */
+const C={team:null,rules:null,admins:null,cfg:{},meta:null,meta0:null};
+function compute(){
+ const a=Array.isArray(C.admins?.list)?C.admins.list:Array.isArray(C.team?.admins)?C.team.admins:[];
+ S.admins=a.filter(x=>typeof x==='string');
+ S.admin=S.owner||(S.canEdit&&S.admins.includes(S.me));
+ const pick=(own,key)=>{let best=own?{d:own,at:own.updatedAt||'',by:own.updatedBy||'owner'}:null;
+  for(const u of S.admins){const x=C.cfg[u]?.[key];if(x&&(!best||String(x.updatedAt||'')>best.at))best={d:x,at:x.updatedAt||'',by:u}}return best};
+ const r=pick(C.rules,'rules'),t=pick(C.team,'team');
+ S.R={...DEF_RULES,...(r?.d||{})};delete S.R.updatedBy;S.rulesSrc=r;
+ const m=t?.d?.members;S.team=m&&Object.keys(m).length?JSON.parse(JSON.stringify(m)):null;S.teamSrc=t;
+ S.meta=[C.meta,C.meta0].filter(Boolean).sort((x,y)=>String(y.lastBackup||'').localeCompare(String(x.lastBackup||'')))[0]||null;
+ $('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':myKey()?' · '+myKey():'');
+}
+/* Eigentümer schreibt config/*, weitere Admins nur ihren eigenen Bereich cfg/<id> */
+async function writeCfg(key,data){
+ const body={...data,updatedAt:new Date().toISOString(),updatedBy:S.me};
+ if(S.owner)return S.db.doc('config/'+key).set(body);
+ if(!S.admin)throw new Error('Kein Admin');
+ const mine={...(C.cfg[S.me]||{})};mine[key]=body;return S.db.doc('cfg/'+S.me).set(mine);
+}
+const srcTxt=x=>x?`zuletzt geändert ${x.at?'am '+fmtDT(x.at)+' ':''}von ${x.by==='owner'||x.by===S.me&&S.owner?'Eigentümer':(S.names[x.by]||'Admin')}`:'noch nicht geändert (Standardwerte)';
+
 /* ---------- Daten verbinden ---------- */
 let reqUnsub=null;function subReq(){if(!S.db)return;if(reqUnsub)reqUnsub();reqUnsub=S.db.collection('requests').onSnapshot(s=>{S.req=s.docs.map(d=>({...d.data(),id:d.id}));if(S.ready){syncSubs();rerender()}},()=>{})}
 function setSt(t){$('st').textContent=t}
@@ -696,9 +721,13 @@ async function init(){
  $('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':'');
  const timer=setTimeout(()=>setSt('Daten noch nicht erreichbar …'),10000);
  let gotT=false,gotR=false;const go=()=>{if(gotT&&gotR&&!S.ready){S.ready=true;clearTimeout(timer);setSt('');const h=location.hash.slice(1);if(h)S.view=h;else if(S.admin&&!myKey())S.view='total';syncSubs();render()}};
- db.doc('config/team').onSnapshot(s=>{const d=s.data();S.admins=Array.isArray(d?.admins)?d.admins.filter(x=>typeof x==='string'):[];const was=S.admin;S.admin=S.owner||(S.canEdit&&S.admins.includes(S.me));if(was!==S.admin)subReq();S.team=d?.members&&Object.keys(d.members).length?JSON.parse(JSON.stringify(d.members)):null;if(!s.metadata.fromCache)gotT=true;else if(!gotT&&s.exists)gotT=true;go();if(S.ready){$('who').textContent=(S.names[S.me]||'Angemeldet')+(S.admin?' · Admin':myKey()?' · '+myKey():'');syncSubs();rerender()}},()=>{gotT=true;go()});
- db.doc('config/rules').onSnapshot(s=>{const d=s.data();S.R={...DEF_RULES,...(d||{})};if(!s.metadata.fromCache||s.exists)gotR=true;go();if(S.ready)rerender()},()=>{gotR=true;go()});
- db.doc('config/meta').onSnapshot(s=>{S.meta=s.data()||null;if(S.ready)rerender()},()=>{});
+ const after=()=>{const was=S.admin;compute();if(was!==S.admin)subReq();go();if(S.ready){syncSubs();rerender()}};
+ db.doc('config/team').onSnapshot(s=>{C.team=s.data()||null;if(!s.metadata.fromCache||s.exists)gotT=true;after()},()=>{gotT=true;go()});
+ db.doc('config/rules').onSnapshot(s=>{C.rules=s.data()||null;if(!s.metadata.fromCache||s.exists)gotR=true;after()},()=>{gotR=true;go()});
+ db.doc('config/admins').onSnapshot(s=>{C.admins=s.exists?s.data():null;after()},()=>{});
+ db.collection('cfg').onSnapshot(s=>{C.cfg=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));after()},()=>{});
+ db.doc('meta/backup').onSnapshot(s=>{C.meta=s.data()||null;after()},()=>{});
+ db.doc('config/meta').onSnapshot(s=>{C.meta0=s.data()||null;after()},()=>{});
  subReq();
  setTimeout(()=>{if(!S.ready){gotT=gotR=true;go()}},10000);
 }
