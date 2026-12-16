@@ -128,15 +128,16 @@ dialog::backdrop{background:rgba(10,15,25,.5)}
 /* ---------- Grundlagen ---------- */
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const MS=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
-const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+/* Alle Beträge und Prozentwerte mit 2 Nachkommastellen */
+const eur=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2});
 const eur2=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2});
-const pct=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:0});
-const pctH=v=>(v>0&&v<0.1?pct1:pct).format(v);
-const pct1=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1});
+const pct=new Intl.NumberFormat('de-DE',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
+const pctH=v=>pct.format(v);
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let s=String(v??'').trim().replace(/[€\s]/g,'');if(!s)return 0;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:0};
 const fmtIn=v=>v===''||v==null?'':String(v).replace('.',',');
 const $=id=>document.getElementById(id);
+const r2=v=>Math.round((v+Number.EPSILON)*100)/100;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 
 /* Standardwerte = Werte aus der Excel "Umsatzberechnung_2027.xlsx" */
@@ -193,6 +194,7 @@ function calc(e,R){
  else if(c==='dl'){herol=w;ziel=w*R.dl;x=`Angebotswert ${eur.format(w)} · angerechnet ${pct.format(R.dl)}`}
  else if(c==='tipp'){herol=w;ziel=w*R.tipp;x=`Umsatz ${eur.format(w)} · angerechnet ${pct.format(R.tipp)}`}
  const d=perOf(e),y=+d.slice(0,4),m=+d.slice(5,7)-1;
+ herol=r2(herol);ziel=r2(ziel);
  return {herol,ziel,x,ek,ekAuto,inYear:y===R.year&&m>=0,m};
 }
 /* Monatsmatrix je Kategorie: key = 'ziel' oder 'herol' */
@@ -497,7 +499,7 @@ function vendorEditor(){
  <div id="vend">${vendors().map(v=>vRow(v.n,v.m)).join('')}</div>
  <p style="margin:8px 0 4px"><button type="button" id="addv">+ Hersteller hinzufügen</button></p>`;
 }
-const vRow=(n,m)=>`<div class="fx" data-vrow="1" style="grid-template-columns:minmax(0,1fr) 170px auto"><input data-vn aria-label="Hersteller" value="${E(n)}" placeholder="Name"><input data-vm aria-label="Marge" inputmode="decimal" value="${m===''?'':pct1.format(m)}" placeholder="z. B. 20 %"><button type="button" class="link" data-rmv="1">Entfernen</button></div>`;
+const vRow=(n,m)=>`<div class="fx" data-vrow="1" style="grid-template-columns:minmax(0,1fr) 170px auto"><input data-vn aria-label="Hersteller" value="${E(n)}" placeholder="Name"><input data-vm aria-label="Marge" inputmode="decimal" value="${m===''?'':pct.format(m)}" placeholder="z. B. 20 %"><button type="button" class="link" data-rmv="1">Entfernen</button></div>`;
 function renderTeam(){
  const R=S.R;
  const fx=[
@@ -534,7 +536,7 @@ function renderTeam(){
  <div class="panel row2"><div><label for="r_year">Geschäftsjahr</label><input id="r_year" inputmode="numeric" value="${R.year}"></div><div><label for="r_totalTarget">Umsatzziel Sales gesamt (€)</label><input id="r_totalTarget" inputmode="decimal" value="${fmtIn(R.totalTarget)}"></div></div>
  <h2>Anrechnungsfaktoren</h2><p class="note" style="margin:-4px 0 10px">Regeln ${E(srcTxt(S.rulesSrc))}</p>
  <p class="note">Faktoren als Dezimalzahl oder Prozent eingeben (0,1 oder 10 %). Voreingestellt sind die Werte aus der Excel.</p>
- ${fx.map(([t,list,basis])=>`<div class="panel" style="margin-top:12px"><h3>${t}</h3>${t==='Lizenzen'?vendorEditor():''}${list.map(([k,l,h])=>`<div class="fx"><div><b>${l}</b><p>${h}</p></div><input id="r_${k}" inputmode="decimal" value="${pct1.format(R[k])}"></div>`).join('')}
+ ${fx.map(([t,list,basis])=>`<div class="panel" style="margin-top:12px"><h3>${t}</h3>${t==='Lizenzen'?vendorEditor():''}${list.map(([k,l,h])=>`<div class="fx"><div><b>${l}</b><p>${h}</p></div><input id="r_${k}" inputmode="decimal" value="${pct.format(R[k])}"></div>`).join('')}
   ${basis?`<div class="fx"><div><b>Basis fürs persönliche Ziel</b><p>Reale Marge (VK − EK) oder unrabattierte Marge (Listenpreis − EK)</p></div><select id="r_${basis}"><option value="real" ${R[basis]!=='liste'?'selected':''}>reale Marge</option><option value="liste" ${R[basis]==='liste'?'selected':''}>unrabattiert</option></select></div>`:''}</div>`).join('')}
  <div class="toolbar"><span></span><button class="pri" id="saver">Regeln speichern</button></div>`;
 }
@@ -657,10 +659,14 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==S.vi
 
 /* ---------- Excel-Export ---------- */
 function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
-const r2=v=>Math.round(v*100)/100;
 const ENT_HEAD=['Kategorie','Hersteller','Gilt für','Datum','Kunde / Projekt','Preisliste Hersteller (mtl.)','VK HEROL (mtl.)','EK HEROL (mtl.)','Laufzeit (Jahre)','Vertriebsweg','ABO-Art','Angebots-/Umsatzwert','Umsatz HEROL (real)','Angerechnet (Ziel)','Notiz'];
 const ENT_COLS=[{wch:22},{wch:14},{wch:10},{wch:11},{wch:30},...Array(9).fill({wch:14}),{wch:30}];
 function entRow(x,R){const r=calc(x,R);return [CAT[x.cat]?.n||x.cat,x.cat==='liz'?hstOf(x):'',perTxt(perOf(x)),fmtDate(x.datum),x.projekt||'',x.liste===''?'':num(x.liste)||'',x.vk===''?'':num(x.vk)||'',r.ek||'',x.lz||'',x.weg||'',x.art?(x.art==='hoeher'?'höherwertig':'Basic'):'',num(x.wert)||'',r2(r.herol),r2(r.ziel),x.notiz||'']}
+/* Excel-Zahlenformat: Beträge #.##0,00, Zielerreichung 0,00 %, Laufzeit (Spalte skip) unverändert */
+function fmt2(X,ws,skip){const rg=X.utils.decode_range(ws['!ref']);
+ for(let r=rg.s.r;r<=rg.e.r;r++){const lab=ws[X.utils.encode_cell({r,c:0})]?.v,isP=lab==='Zielerreichung im Jahresverlauf';
+  for(let c=rg.s.c;c<=rg.e.c;c++){if(c===skip)continue;const cell=ws[X.utils.encode_cell({r,c})];if(cell&&cell.t==='n')cell.z=isP?'0.00%':'#,##0.00'}}
+ return ws}
 /* Excel der Zeilen, die auf "Einträge" gerade angezeigt werden (Person, Filter, Suche) */
 async function exportList(btn){
  const k=S.who,m=team()[k];if(!m)return;const lbl=btn.textContent;btn.disabled=true;btn.textContent='Erstelle Datei …';
@@ -671,7 +677,7 @@ async function exportList(btn){
   let h=0,z=0;for(const x of ents){const r=calc(x,R);if(r.inYear){h+=r.herol;z+=r.ziel}}
   const sum=Array(ENT_HEAD.length).fill('');sum[0]='Summe '+R.year;sum[12]=r2(h);sum[13]=r2(z);rows.push([],sum);
   const ws=X.utils.aoa_to_sheet([['Einträge '+m.name+' ('+k+')'+(flt?' · '+flt:''),'','','Stand '+fmtDate(today())],[],...rows]);ws['!cols']=ENT_COLS;
-  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Einträge');
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,fmt2(X,ws,8),'Einträge');
   const tag=(S.filt!=='all'?'_'+(CAT[S.filt]?.n||S.filt):'')+(q?'_Suche':'');
   await S.dl.save({filename:`Eintraege_${k}${tag}_${today()}.xlsx`.replace(/[^\w.\-äöüÄÖÜß]+/g,'_'),data:new Blob([X.write(wb,{type:'array',bookType:'xlsx'})])});
   toast('Excel gespeichert');
@@ -685,16 +691,16 @@ async function exportXlsx(btn){
   const mat=(ents,key,plan)=>{const {M,tot}=matrix(ents,R,key);const rows=[['Monate',...MON,'Summe']];
    for(const c of CATS)rows.push([c.n,...M[c.k].map(r2),r2(M[c.k].reduce((a,b)=>a+b,0))]);
    rows.push(['Umsatz erreicht',...tot.map(r2),r2(tot.reduce((a,b)=>a+b,0))]);rows.push(['Umsatz geplant pro Monat',...tot.map(()=>r2(plan)),r2(plan*12)]);
-   let c=0,p=0;rows.push(['Zielerreichung im Jahresverlauf',...tot.map(v=>{c+=v;p+=plan;return p?Math.round(c/p*1000)/1000:0})]);return rows};
+   let c=0,p=0;rows.push(['Zielerreichung im Jahresverlauf',...tot.map(v=>{c+=v;p+=plan;return p?Math.round(c/p*10000)/10000:0})]);return rows};
   const all=allEntries();
   const g=X.utils.aoa_to_sheet([['Umsatzaufstellung Sales '+R.year],['Umsatzziel '+R.year,R.totalTarget],['Reale Werte (ohne Anrechnungsfaktoren)'],[],...mat(all,'herol',R.totalTarget/12)]);
-  g['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,g,'Gesamt-Zielerreichung');
+  g['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,fmt2(X,g),'Gesamt-Zielerreichung');
   for(const[k,m]of members()){
    const e=entriesOf(k),tg=num(m.target);
    const z=X.utils.aoa_to_sheet([['Umsatzaufstellung Sales '+R.year+' '+k+' ('+m.name+')'],['Umsatzziel '+R.year,tg],['Faktor-Werte zur realen Ziel-Erreichung'],[],...mat(e,'ziel',tg/12)]);
-   z['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,z,('Zielerreichung '+k).slice(0,31));
+   z['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,fmt2(X,z),('Zielerreichung '+k).slice(0,31));
    const rows=[ENT_HEAD,...e.slice().sort((a,b)=>(perOf(a)+a.datum).localeCompare(perOf(b)+b.datum)).map(x=>entRow(x,R))];
-   const u=X.utils.aoa_to_sheet(rows);u['!cols']=ENT_COLS;X.utils.book_append_sheet(wb,u,('Umsatz '+k).slice(0,31));
+   const u=X.utils.aoa_to_sheet(rows);u['!cols']=ENT_COLS;X.utils.book_append_sheet(wb,fmt2(X,u,8),('Umsatz '+k).slice(0,31));
   }
   const buf=X.write(wb,{type:'array',bookType:'xlsx'});
   await S.dl.save({filename:`Umsatzberechnung_${R.year}_Stand_${today()}.xlsx`,data:new Blob([buf])});
