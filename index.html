@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Umsatzberechnung 2027</title>
-<meta name="claude:search" content="Gemeinsames Vertriebs-Tool zur Umsatzberechnung und Zielerreichung: Mitarbeitende erfassen Lizenzen, Hosting, ABOs, Support, Payroll, Dienstleistung und Tipp-Umsätze, das Tool rechnet Anrechnungsfaktoren und Hochrechnungen automatisch. Dashboards zeigen Zielerreichung je Person und gesamt pro Monat mit Diagrammen und Excel-Export. Ähnlich einem Sales-Tracker oder einer Provisions- und Umsatzplanung.">
+<meta name="claude:search" content="Gemeinsames Vertriebs-Tool zur Umsatzberechnung und Zielerreichung: Mitarbeitende erfassen Lizenzen, Hosting, Druckservice, ABOs, Support, Payroll, Dienstleistung und Tipp-Umsätze, das Tool rechnet Anrechnungsfaktoren und Hochrechnungen automatisch. Dashboards zeigen Zielerreichung je Person und gesamt pro Monat mit Diagrammen und Excel-Export. Ähnlich einem Sales-Tracker oder einer Provisions- und Umsatzplanung.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
 <style>
@@ -142,14 +142,15 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 /* Standardwerte = Werte aus der Excel "Umsatzberechnung_2027.xlsx" */
 const DEF_RULES={year:2027,totalTarget:6500000,
  vendors:[{n:'SYNQline',m:0.30},{n:'Factorial',m:0.20},{n:'PayGaps',m:0.20},{n:'Saneware',m:0.10}], lizMehr:0.10, lizBasis:'real',
- hostMehr:0.10, hostBasis:'real',
+ hosting:0.20, druck:0.05,
  aboBasic:0.80, aboHoeher:0.10,
  support:0.10, payroll:0.20, payrollMehr:0.10, dl:0.10, tipp:1.00};
 const DEF_TEAM={NDR:{name:'Nadja',target:200000,uid:'',order:1},MGA:{name:'Marina',target:200000,uid:'',order:2},CFA:{name:'Christian',target:200000,uid:'',order:3}};
 
 const CATS=[
  {k:'liz',n:'Lizenzen',d:'SYNQline, Factorial, PayGaps, Saneware',f:['datum','hst','projekt','liste','vk','ek','lz','weg']},
- {k:'host',n:'Hosting / Druckservice',d:'monatlich',f:['datum','projekt','liste','vk','ek','lz','weg']},
+ {k:'host',n:'Hosting',d:'monatlich',f:['datum','projekt','liste','vk','ek','lz','weg']},
+ {k:'druck',n:'Druckservice',d:'monatlich',f:['datum','projekt','liste','vk','ek','lz','weg']},
  {k:'abo',n:'ABO',d:'Basic oder höherwertig',f:['datum','projekt','vk','art']},
  {k:'sup',n:'Support Advance',d:'monatlich',f:['datum','projekt','vk']},
  {k:'pay',n:'Payroll Service',d:'monatlich / geplanter Wert',f:['datum','projekt','vk','lz']},
@@ -179,7 +180,10 @@ const vMarge=n=>(vendors().find(v=>v.n===n)||vendors()[0]).m;
 function calc(e,R){
  const c=e.cat,li=num(e.liste),ekAuto=c==='liz'&&(e.ek===''||e.ek==null)&&li>0,ek=ekAuto?Math.round(li*(1-vMarge(hstOf(e)))*100)/100:num(e.ek),vk=num(e.vk),lz=Math.max(1,num(e.lz)||1),w=num(e.wert);
  let herol=0,ziel=0,x='';
- if(c==='liz'||c==='host'){
+ if(c==='host'||c==='druck'){
+  const marge=vk-ek,f=c==='host'?R.hosting:R.druck;herol=marge*12;ziel=herol*f;
+  x=`Marge ${eur2.format(marge)} × 12 = ${eur.format(herol)} · angerechnet ${pct.format(f)}`;
+ }else if(c==='liz'){
   const marge=vk-ek, basis=(R[c+'Basis']==='liste'&&li>0)?li-ek:marge, fm=R[c+'Mehr'];
   herol=marge*12; const zb=basis*12, mehr=basis*12*(lz-1)*fm; ziel=zb+mehr;
   x=(c==='liz'?hstOf(e)+' · ':'')+`Marge ${eur2.format(marge)} × 12 = ${eur.format(herol)}`+(lz>1?` · Mehrjahres-Anrechnung ${eur.format(mehr)} (${lz-1} Folgejahr(e) × ${pct.format(fm)})`:'')+(basis!==marge?` · Ziel auf unrabattierte Marge ${eur2.format(basis)}`:'');
@@ -493,7 +497,8 @@ function renderTeam(){
  const R=S.R;
  const fx=[
   ['Lizenzen',[['lizMehr','Mehrjahresverträge: Anrechnung je Folgejahr','Marge × 12 × (Laufzeit − 1) × Faktor, nur fürs persönliche Ziel']],'lizBasis'],
-  ['Hosting / Druckservice',[['hostMehr','Mehrjahresverträge: Anrechnung je Folgejahr','wie bei Lizenzen']],'hostBasis'],
+  ['Hosting',[['hosting','Anrechnung','Anteil der Jahressumme (Marge × 12)']]],
+  ['Druckservice',[['druck','Anrechnung','Anteil der Jahressumme (Marge × 12)']]],
   ['ABO',[['aboBasic','Anrechnung Basic','Anteil des Jahreswerts fürs persönliche Ziel'],['aboHoeher','Anrechnung höherwertig','Anteil des Jahreswerts fürs persönliche Ziel']]],
   ['Support Advance',[['support','Anrechnung','Anteil des Jahreswerts']]],
   ['Payroll Service',[['payroll','Anrechnung','Anteil des Jahreswerts'],['payrollMehr','Mehrjahresvertrag je Folgejahr','zusätzlich je Folgejahr']]],
@@ -571,7 +576,8 @@ function renderHelp(){
  <p class="sub" style="color:var(--mute);margin:10px 0 18px">Die Logik entspricht der Excel „Umsatzberechnung 2027“. Es gibt immer zwei Werte: <b>Umsatz HEROL</b> (real, für die Gesamt-Zielerreichung von ${eur.format(R.totalTarget)}) und <b>Angerechnet</b> (mit Faktoren, für das persönliche Ziel).</p>
  <div class="panel" style="padding:0"><table class="stack"><thead><tr><th>Kategorie</th><th>Umsatz HEROL (real)</th><th>Angerechnet fürs persönliche Ziel</th></tr></thead><tbody>
  <tr><td>Lizenzen (${vendors().map(v=>E(v.n)+' '+P(v.m)).join(', ')})</td><td>(VK − EK) × 12</td><td>Marge × 12 + Marge × 12 × (Laufzeit − 1) × ${P(R.lizMehr)}</td></tr>
- <tr><td>Hosting / Druckservice</td><td>(VK − EK) × 12</td><td>Marge × 12 + Marge × 12 × (Laufzeit − 1) × ${P(R.hostMehr)}</td></tr>
+ <tr><td>Hosting</td><td>(VK − EK) × 12</td><td>Marge × 12 × ${P(R.hosting)}</td></tr>
+ <tr><td>Druckservice</td><td>(VK − EK) × 12</td><td>Marge × 12 × ${P(R.druck)}</td></tr>
  <tr><td>ABO</td><td>VK × 12</td><td>Basic: × ${P(R.aboBasic)} · höherwertig: × ${P(R.aboHoeher)}</td></tr>
  <tr><td>Support Advance</td><td>VK × 12</td><td>× ${P(R.support)}</td></tr>
  <tr><td>Payroll Service</td><td>VK × 12</td><td>× ${P(R.payroll)} + Folgejahre × ${P(R.payrollMehr)}</td></tr>
