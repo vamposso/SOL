@@ -339,13 +339,18 @@ function renderTotal(){
 }
 
 /* ----- Einträge ----- */
+/* Einträge so gefiltert und sortiert, wie die Liste sie zeigt */
+function listEnts(k){
+ let ents=entriesOf(k).slice().sort((a,b)=>(perOf(b)+b.datum).localeCompare(perOf(a)+a.datum));
+ if(S.filt!=='all')ents=ents.filter(e=>e.cat===S.filt);
+ const q=S.q.trim().toLowerCase();if(q)ents=ents.filter(e=>(String(e.projekt)+' '+String(e.notiz||'')).toLowerCase().includes(q));
+ return ents;
+}
 function renderList(){
  const k=S.who,m=team()[k];
  if(!m){$('app').innerHTML=`<p class="empty">Keine Person ausgewählt.</p>`;return}
  const canAdd=(S.admin||k===myKey())&&!!m.uid&&S.writable;
- let ents=entriesOf(k).slice().sort((a,b)=>(perOf(b)+b.datum).localeCompare(perOf(a)+a.datum));
- if(S.filt!=='all')ents=ents.filter(e=>e.cat===S.filt);
- const q=S.q.trim().toLowerCase();if(q)ents=ents.filter(e=>(String(e.projekt)+' '+String(e.notiz||'')).toLowerCase().includes(q));
+ const ents=listEnts(k),q=S.q.trim().toLowerCase();
  const cnt=c=>entriesOf(k).filter(e=>c==='all'||e.cat===c).length;
  $('app').innerHTML=`${personPicker()}
  <h1>${k===myKey()?'Meine Einträge':'Einträge von '+E(m.name)}</h1>${outBanner(entriesOf(k),false)}
@@ -355,7 +360,7 @@ function renderList(){
  <input id="q" type="search" placeholder="Kunde / Projekt suchen" value="${E(S.q)}" aria-label="Suchen"></div>
  ${ents.length?`<div class="panel list" style="padding:0"><table class="stack"><thead><tr><th>Gilt für</th><th>Kategorie</th><th>Kunde / Projekt</th><th>Umsatz HEROL</th><th>Angerechnet</th><th></th></tr></thead><tbody>
  ${ents.map(e=>{const r=calc(e,S.R);return `<tr><td><b>${E(perTxt(perOf(e)))}</b>${r.inYear?'':' <span class="tag" style="background:var(--crs);color:var(--cr)">zählt nicht</span>'}<br><small style="color:var(--mute)">Auftrag ${E(fmtDate(e.datum))}</small></td><td>${E(CAT[e.cat]?.n||e.cat)}${e.cat==='liz'?' <span class="tag">'+E(hstOf(e))+'</span>':''}</td><td style="white-space:normal">${E(e.projekt)}${e.notiz?`<br><small style="color:var(--mute)">${E(e.notiz)}</small>`:''}</td><td>${eur.format(r.herol)}</td><td><b>${eur.format(r.ziel)}</b></td><td><div class="acts">${canAdd?`<button class="link" data-ed="${E(e.id)}">Bearbeiten</button><button class="link" data-cp="${E(e.id)}">Kopieren</button>`:''}</div></td></tr>`}).join('')}
- </tbody></table></div>`:`<p class="empty">${q||S.filt!=='all'?'Nichts gefunden.':'Noch keine Einträge. Oben eine Kategorie wählen und loslegen.'}</p>`}
+ </tbody></table></div>${S.dl?`<div class="toolbar" style="margin-top:10px"><span class="note">${ents.length} ${ents.length===1?'Eintrag':'Einträge'} angezeigt${S.filt!=='all'||q?' (gefiltert)':''}</span><button id="xlsList">Angezeigte Einträge als Excel</button></div>`:''}`:`<p class="empty">${q||S.filt!=='all'?'Nichts gefunden.':'Noch keine Einträge. Oben eine Kategorie wählen und loslegen.'}</p>`}
  ${trashOf(k).length?`<details style="margin-top:22px"><summary style="cursor:pointer;font-weight:600">Papierkorb (${trashOf(k).length})</summary>
  <div class="panel" style="padding:0;margin-top:10px"><table class="stack"><thead><tr><th>Gilt für</th><th>Kategorie</th><th>Kunde / Projekt</th><th>Gelöscht am</th><th></th></tr></thead><tbody>
  ${trashOf(k).map(e=>`<tr><td>${E(perTxt(perOf(e)))}</td><td>${E(CAT[e.cat]?.n||e.cat)}</td><td style="white-space:normal">${E(e.projekt)}</td><td>${E(fmtDT(e.deletedAt))}</td><td><div class="acts">${canAdd?`<button class="link" data-rs="${E(e.id)}">Wiederherstellen</button>`:''}${S.owner?`<button class="link" style="color:var(--cr)" data-purge="${E(e.id)}">Endgültig löschen</button>`:''}</div></td></tr>`).join('')}
@@ -609,7 +614,7 @@ document.addEventListener('click',async ev=>{
  if(b.id==='addv'){$('vend').insertAdjacentHTML('beforeend',vRow('',''));$('vend').lastElementChild.querySelector('input').focus();return}
  if(d.rmv){b.closest('[data-vrow]').remove();return}
  if(b.id==='savet')return saveTeam(collectTeam());
- if(b.id==='xls')return exportXlsx(b);
+ if(b.id==='xls')return exportXlsx(b);if(b.id==='xlsList')return exportList(b);
  if(b.id==='bk')return backup(b);
  if(b.id==='rbk')return $('rfile').click();
  if(b.id==='rgo')return runRestore();
@@ -652,6 +657,27 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==S.vi
 
 /* ---------- Excel-Export ---------- */
 function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+const r2=v=>Math.round(v*100)/100;
+const ENT_HEAD=['Kategorie','Hersteller','Gilt für','Datum','Kunde / Projekt','Preisliste Hersteller (mtl.)','VK HEROL (mtl.)','EK HEROL (mtl.)','Laufzeit (Jahre)','Vertriebsweg','ABO-Art','Angebots-/Umsatzwert','Umsatz HEROL (real)','Angerechnet (Ziel)','Notiz'];
+const ENT_COLS=[{wch:22},{wch:14},{wch:10},{wch:11},{wch:30},...Array(9).fill({wch:14}),{wch:30}];
+function entRow(x,R){const r=calc(x,R);return [CAT[x.cat]?.n||x.cat,x.cat==='liz'?hstOf(x):'',perTxt(perOf(x)),fmtDate(x.datum),x.projekt||'',x.liste===''?'':num(x.liste)||'',x.vk===''?'':num(x.vk)||'',r.ek||'',x.lz||'',x.weg||'',x.art?(x.art==='hoeher'?'höherwertig':'Basic'):'',num(x.wert)||'',r2(r.herol),r2(r.ziel),x.notiz||'']}
+/* Excel der Zeilen, die auf "Einträge" gerade angezeigt werden (Person, Filter, Suche) */
+async function exportList(btn){
+ const k=S.who,m=team()[k];if(!m)return;const lbl=btn.textContent;btn.disabled=true;btn.textContent='Erstelle Datei …';
+ try{
+  await loadXlsx();const X=window.XLSX,R=S.R,ents=listEnts(k);
+  const q=S.q.trim(),flt=[S.filt!=='all'?'Kategorie: '+(CAT[S.filt]?.n||S.filt):'',q?'Suche: '+q:''].filter(Boolean).join(' · ');
+  const rows=[ENT_HEAD,...ents.map(x=>entRow(x,R))];
+  let h=0,z=0;for(const x of ents){const r=calc(x,R);if(r.inYear){h+=r.herol;z+=r.ziel}}
+  const sum=Array(ENT_HEAD.length).fill('');sum[0]='Summe '+R.year;sum[12]=r2(h);sum[13]=r2(z);rows.push([],sum);
+  const ws=X.utils.aoa_to_sheet([['Einträge '+m.name+' ('+k+')'+(flt?' · '+flt:''),'','','Stand '+fmtDate(today())],[],...rows]);ws['!cols']=ENT_COLS;
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Einträge');
+  const tag=(S.filt!=='all'?'_'+(CAT[S.filt]?.n||S.filt):'')+(q?'_Suche':'');
+  await S.dl.save({filename:`Eintraege_${k}${tag}_${today()}.xlsx`.replace(/[^\w.\-äöüÄÖÜß]+/g,'_'),data:new Blob([X.write(wb,{type:'array',bookType:'xlsx'})])});
+  toast('Excel gespeichert');
+ }catch(e){if(e?.code!=='declined')toast('Export nicht möglich'+(e?.message?': '+e.message:''))}
+ btn.disabled=false;btn.textContent=lbl;
+}
 async function exportXlsx(btn){
  btn.disabled=true;btn.textContent='Erstelle Datei …';
  try{
@@ -660,7 +686,6 @@ async function exportXlsx(btn){
    for(const c of CATS)rows.push([c.n,...M[c.k].map(r2),r2(M[c.k].reduce((a,b)=>a+b,0))]);
    rows.push(['Umsatz erreicht',...tot.map(r2),r2(tot.reduce((a,b)=>a+b,0))]);rows.push(['Umsatz geplant pro Monat',...tot.map(()=>r2(plan)),r2(plan*12)]);
    let c=0,p=0;rows.push(['Zielerreichung im Jahresverlauf',...tot.map(v=>{c+=v;p+=plan;return p?Math.round(c/p*1000)/1000:0})]);return rows};
-  const r2=v=>Math.round(v*100)/100;
   const all=allEntries();
   const g=X.utils.aoa_to_sheet([['Umsatzaufstellung Sales '+R.year],['Umsatzziel '+R.year,R.totalTarget],['Reale Werte (ohne Anrechnungsfaktoren)'],[],...mat(all,'herol',R.totalTarget/12)]);
   g['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,g,'Gesamt-Zielerreichung');
@@ -668,9 +693,8 @@ async function exportXlsx(btn){
    const e=entriesOf(k),tg=num(m.target);
    const z=X.utils.aoa_to_sheet([['Umsatzaufstellung Sales '+R.year+' '+k+' ('+m.name+')'],['Umsatzziel '+R.year,tg],['Faktor-Werte zur realen Ziel-Erreichung'],[],...mat(e,'ziel',tg/12)]);
    z['!cols']=[{wch:34},...MON.map(()=>({wch:12})),{wch:14}];X.utils.book_append_sheet(wb,z,('Zielerreichung '+k).slice(0,31));
-   const rows=[['Kategorie','Hersteller','Gilt für','Datum','Kunde / Projekt','Preisliste Hersteller (mtl.)','VK HEROL (mtl.)','EK HEROL (mtl.)','Laufzeit (Jahre)','Vertriebsweg','ABO-Art','Angebots-/Umsatzwert','Umsatz HEROL (real)','Angerechnet (Ziel)','Notiz']];
-   for(const x of e.slice().sort((a,b)=>(perOf(a)+a.datum).localeCompare(perOf(b)+b.datum))){const r=calc(x,R);rows.push([CAT[x.cat]?.n||x.cat,x.cat==='liz'?hstOf(x):'',perTxt(perOf(x)),fmtDate(x.datum),x.projekt||'',x.liste===''?'':num(x.liste)||'',x.vk===''?'':num(x.vk)||'',r.ek||'',x.lz||'',x.weg||'',x.art?(x.art==='hoeher'?'höherwertig':'Basic'):'',num(x.wert)||'',r2(r.herol),r2(r.ziel),x.notiz||''])}
-   const u=X.utils.aoa_to_sheet(rows);u['!cols']=[{wch:22},{wch:14},{wch:10},{wch:11},{wch:30},...Array(9).fill({wch:14}),{wch:30}];X.utils.book_append_sheet(wb,u,('Umsatz '+k).slice(0,31));
+   const rows=[ENT_HEAD,...e.slice().sort((a,b)=>(perOf(a)+a.datum).localeCompare(perOf(b)+b.datum)).map(x=>entRow(x,R))];
+   const u=X.utils.aoa_to_sheet(rows);u['!cols']=ENT_COLS;X.utils.book_append_sheet(wb,u,('Umsatz '+k).slice(0,31));
   }
   const buf=X.write(wb,{type:'array',bookType:'xlsx'});
   await S.dl.save({filename:`Umsatzberechnung_${R.year}_Stand_${today()}.xlsx`,data:new Blob([buf])});
